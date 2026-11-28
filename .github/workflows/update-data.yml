@@ -1,7 +1,10 @@
-# 旧ツール (magimira_wordle_view) の要約 JSON を取り込み、data/ を更新してコミットする。
-# 扱うのは公開済みの統計 JSON だけなので、AWS の認証情報などのシークレットは不要。
-# ログからの集計 (scripts/aggregate.mjs) に切り替えたら、このワークフローは不要になる
-# (取り込みスクリプトが実行を拒否して失敗するので、その時点で削除する)。
+# data/ を更新してコミットする (毎時)。保存するのは件数だけの統計で、IP などの識別情報は扱わない。
+#
+#   1. マジミラdle: 旧ツール (magimira_wordle_view) が公開している要約 JSON を取り込む。シークレット不要。
+#      ログからの集計に切り替えたら、このステップは削除する (取り込みスクリプトが実行を拒否して失敗する)。
+#   2. ボカロP神経衰弱: CloudFront のアクセスログ (IP を記録しない設定) を S3 から読んで集計する。
+#      リポジトリの Actions 変数 VCM_LOGS_ROLE_ARN / VCM_LOGS_BUCKET を設定すると動き始める (未設定なら飛ばす)。
+#      値は vocaloidp_card_match の infra/aws/access-logs.yaml の出力。認証は OIDC で、長期のアクセスキーは使わない。
 name: Update data
 
 on:
@@ -12,27 +15,65 @@ on:
 
 permissions:
   contents: write
+  id-token: write # AWS へ OIDC でサインインするため
 
 concurrency:
   group: update-data
   cancel-in-progress: false
 
+env:
+  VCM_LOGS_ROLE_ARN: ${{ vars.VCM_LOGS_ROLE_ARN }}
+  VCM_LOGS_BUCKET: ${{ vars.VCM_LOGS_BUCKET }}
+
 jobs:
-  import:
+  update:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Import legacy summary
+
+      - name: マジミラdle - 旧データの取り込み
         run: node scripts/import-legacy.mjs magimira-wordle
-      - name: Commit if changed
+
+      # 生ログは 1 日 1 回キャッシュに保存し、毎時の実行では増えた分だけ S3 から取る (S3 の取得回数を抑える)
+      - name: ボカロP神経衰弱 - 前回までのログを復元
+        id: vcm-cache
+        if: env.VCM_LOGS_ROLE_ARN != '' && env.VCM_LOGS_BUCKET != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: logs/vocaloidp-card-match
+          key: vcm-logs-${{ github.run_id }}
+          restore-keys: vcm-logs-
+      - name: ボカロP神経衰弱 - AWS にサインイン
+        if: env.VCM_LOGS_ROLE_ARN != '' && env.VCM_LOGS_BUCKET != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.VCM_LOGS_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: ボカロP神経衰弱 - ログを取得して集計
+        id: vcm
+        if: env.VCM_LOGS_ROLE_ARN != '' && env.VCM_LOGS_BUCKET != ''
+        run: |
+          mkdir -p logs/vocaloidp-card-match
+          # --delete: S3 側で期限切れになったログは手元からも消す (確定済みの月の統計は data/ に残る)
+          aws s3 sync "s3://$VCM_LOGS_BUCKET" logs/vocaloidp-card-match --delete --only-show-errors
+          node scripts/aggregate.mjs vocaloidp-card-match logs/vocaloidp-card-match
+          echo "day=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - name: ボカロP神経衰弱 - ログをキャッシュに保存 (1 日 1 回)
+        if: steps.vcm.outcome == 'success' && !startsWith(steps.vcm-cache.outputs.cache-matched-key, format('vcm-logs-{0}-', steps.vcm.outputs.day))
+        uses: actions/cache/save@v4
+        with:
+          path: logs/vocaloidp-card-match
+          key: vcm-logs-${{ steps.vcm.outputs.day }}-${{ github.run_id }}
+
+      - name: 変更があればコミット
         run: |
           git add data
           if git diff --cached --quiet; then
             echo "変更なし"
           else
-            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "data: 旧データの取り込みを更新"
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "data: 統計データを更新"
             git push
           fi

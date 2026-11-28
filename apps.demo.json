@@ -233,6 +233,228 @@
       ]
     },
     {
+      "id": "vocaloidp-card-match",
+      "name": "ボカロP神経衰弱",
+      "description": "サビを聴いて同じボカロPの2曲をそろえる神経衰弱",
+      "url": "https://vocaloidp-card-match.tt-ic.com/",
+      "data": {
+        "url": "data/vocaloidp-card-match/index.json"
+      },
+      "logs": {
+        "fields": [
+          "date",
+          "time",
+          "x-edge-location",
+          "sc-bytes",
+          "cs-method",
+          "cs-uri-stem",
+          "sc-status",
+          "cs(Referer)",
+          "cs(User-Agent)",
+          "cs-uri-query",
+          "x-edge-result-type",
+          "time-taken"
+        ]
+      },
+      "internalDomains": [
+        "vocaloidp-card-match.tt-ic.com"
+      ],
+      "validPaths": [
+        "/",
+        "/index.html",
+        "/version.txt"
+      ],
+      "validPathPrefixes": [
+        "/css/",
+        "/js/",
+        "/data/",
+        "/track/"
+      ],
+      "uu": {
+        "daily": {
+          "paths": [
+            "/track/visit"
+          ],
+          "query": {
+            "d": "1"
+          }
+        },
+        "monthly": {
+          "paths": [
+            "/track/visit"
+          ],
+          "query": {
+            "m": "1"
+          }
+        }
+      },
+      "metrics": [
+        {
+          "id": "pvs",
+          "label": "ページビュー (PV)",
+          "short": "PV",
+          "hint": "トップページの読込数",
+          "role": "pv",
+          "match": {
+            "paths": [
+              "/",
+              "/index.html"
+            ]
+          }
+        },
+        {
+          "id": "starts",
+          "label": "ゲーム開始数",
+          "short": "開始",
+          "hint": "スタートを押した回数",
+          "match": {
+            "paths": [
+              "/track/start"
+            ],
+            "status": [
+              "200",
+              "304"
+            ]
+          }
+        },
+        {
+          "id": "ends",
+          "label": "ゲーム完了数",
+          "short": "完了",
+          "hint": "結果画面まで進んだ回数",
+          "match": {
+            "paths": [
+              "/track/end"
+            ],
+            "status": [
+              "200",
+              "304"
+            ]
+          }
+        }
+      ],
+      "breakdowns": [
+        {
+          "id": "mode",
+          "metric": "starts",
+          "keys": [
+            {
+              "key": "solo",
+              "label": "ひとりで"
+            },
+            {
+              "key": "duo",
+              "label": "ふたりで"
+            }
+          ],
+          "cases": [
+            {
+              "param": "mode",
+              "allow": [
+                "solo",
+                "duo"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "level",
+          "metric": "starts",
+          "keys": [
+            {
+              "key": "easy",
+              "label": "やさしい (8枚)"
+            },
+            {
+              "key": "normal",
+              "label": "ふつう (12枚)"
+            },
+            {
+              "key": "hard",
+              "label": "むずかしい (16枚)"
+            }
+          ],
+          "cases": [
+            {
+              "param": "level",
+              "allow": [
+                "easy",
+                "normal",
+                "hard"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "solo_result",
+          "metric": "ends",
+          "keys": [
+            {
+              "key": "1",
+              "label": "クリア"
+            },
+            {
+              "key": "0",
+              "label": "ターン切れ"
+            }
+          ],
+          "cases": [
+            {
+              "when": {
+                "query": {
+                  "mode": "solo"
+                }
+              },
+              "param": "cleared",
+              "allow": [
+                "0",
+                "1"
+              ]
+            }
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "title": "ゲームの遊ばれ方",
+          "charts": [
+            {
+              "type": "share",
+              "breakdown": "mode",
+              "title": "モード",
+              "subtitle": "ゲーム開始時のモード"
+            },
+            {
+              "type": "bars",
+              "breakdown": "level",
+              "title": "難易度",
+              "subtitle": "ゲーム開始時の難易度"
+            },
+            {
+              "type": "share",
+              "breakdown": "solo_result",
+              "title": "ひとり用のクリア率",
+              "subtitle": "完了したゲームのうち全ペアをそろえた割合",
+              "groups": [
+                {
+                  "label": "クリア",
+                  "keys": [
+                    "1"
+                  ]
+                },
+                {
+                  "label": "ターン切れ",
+                  "keys": [
+                    "0"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "demo-quiz",
       "name": "デモ: 曲名クイズ",
       "demo": true,

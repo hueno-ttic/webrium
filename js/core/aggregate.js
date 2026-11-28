@@ -188,7 +188,7 @@ const inc = (obj, key, val = 1) => { obj[key] = (obj[key] || 0) + val; };
 const round1 = (n) => Math.round(n * 10) / 10;
 
 function newCounters() {
-  return { r: 0, b: 0, t: 0, h: 0, m: 0, ips: new Set(), mt: {} };
+  return { r: 0, b: 0, t: 0, h: 0, m: 0, u: 0, ips: new Set(), mt: {} };
 }
 
 function newDay() {
@@ -222,9 +222,13 @@ function topDict(dict, limit) {
 export function createAccumulator(app, { after = null } = {}) {
   let rawFirstDate = null; // after で捨てた行も含めた、ログの最初の日付
   // months[YYYY-MM] は月間 UU を数えるための Set だけを持つ (他の月次値は日次から合算する)
-  const cats = { all: { days: {}, months: {} }, real_user: { days: {}, months: {} } };
+  const cats = { all: { days: {}, months: {}, monthCounts: {} }, real_user: { days: {}, months: {}, monthCounts: {} } };
+  const uuOf = (c) => (app.uu ? c.u : c.ips.size);
   const tzMs = app.tzOffsetHours * 3600 * 1000;
   const uuMetrics = app.metrics.filter((m) => m.uu !== false).map((m) => m.id);
+  // app.uu があるアプリは、IP を一切使わずに UU を数える。アプリ側が「その端末で今日 (今月) 初めての
+  // アクセス」のときだけ送る合図 (識別子を含まないリクエスト) の件数を、そのまま日次 / 月間 UU とする。
+  const uuByBeacon = Boolean(app.uu);
 
   const emptyMetrics = () => Object.fromEntries(app.metrics.map((m) => [m.id, 0]));
   const emptyBreakdown = (bd) => Object.fromEntries((bd.keys || []).map((k) => [String(k.key), 0]));
@@ -238,16 +242,20 @@ export function createAccumulator(app, { after = null } = {}) {
       c.t += rec.time;
       if (rec.hit) c.h++; else c.m++;
       for (const id of rec.metrics) inc(c.mt, id);
-      if (rec.countsForUU) c.ips.add(rec.ip);
+      if (uuByBeacon) { if (rec.uuDaily) c.u++; } else if (rec.countsForUU) c.ips.add(rec.ip);
     }
-    if (rec.countsForUU) (cat.months[rec.date.slice(0, 7)] ||= new Set()).add(rec.ip);
+    const month = rec.date.slice(0, 7);
+    if (uuByBeacon) { if (rec.uuMonthly) cat.monthCounts[month] = (cat.monthCounts[month] || 0) + 1; }
+    else if (rec.countsForUU) (cat.months[month] ||= new Set()).add(rec.ip);
     for (const [id, value] of rec.breakdowns) inc((day.bd[id] ||= {}), value);
     for (const name of DIM_NAMES) inc(day.dims[name], rec.dims[name]);
   }
 
   function addLogText(text) {
-    let fieldMap = Object.fromEntries(DEFAULT_FIELDS.map((f, i) => [f, i]));
-    let fieldCount = 0; // 既定の並びを使う間は列数チェックを緩める
+    // #Fields ヘッダーが無いログは、アプリ定義の logs.fields (記録項目を絞ったログ用)、無ければ標準の並びで読む
+    const fallback = app.logs?.fields || DEFAULT_FIELDS;
+    let fieldMap = Object.fromEntries(fallback.map((f, i) => [f, i]));
+    let fieldCount = app.logs?.fields ? fallback.length : 0; // 標準の並びを仮定する間は列数チェックを緩める
     let rows = 0;
 
     for (const rawLine of text.split('\n')) {
@@ -262,7 +270,7 @@ export function createAccumulator(app, { after = null } = {}) {
       if (line.startsWith('#')) continue;
 
       const tokens = line.split('\t');
-      if (tokens.length < Math.max(fieldCount, 12)) continue;
+      if (tokens.length < (fieldCount || 12)) continue;
       const get = (f) => (fieldMap[f] !== undefined && tokens[fieldMap[f]] !== undefined ? tokens[fieldMap[f]] : '-');
 
       const dateVal = get('date');
@@ -301,9 +309,11 @@ export function createAccumulator(app, { after = null } = {}) {
         bytes: parseInt(get('sc-bytes'), 10) || 0,
         time: parseFloat(get('time-taken')) || 0,
         hit: resultType === 'Hit' || resultType === 'RefreshHit',
-        ip: get('c-ip'),
+        ip: uuByBeacon ? null : get('c-ip'), // UU を合図で数えるアプリでは IP を読みもしない
         metrics,
         countsForUU: metrics.some((id) => uuMetrics.includes(id)),
+        uuDaily: uuByBeacon && matchRule(app.uu.daily, req),
+        uuMonthly: uuByBeacon && matchRule(app.uu.monthly, req),
         breakdowns,
         dims: {
           status_codes: status,
@@ -349,7 +359,7 @@ export function createAccumulator(app, { after = null } = {}) {
   const dayRow = (date, day) => ({
     date,
     requests: day.r,
-    uus: day.ips.size,
+    uus: uuOf(day),
     bytes: day.b,
     ...rates(day),
     metrics: { ...emptyMetrics(), ...day.mt },
@@ -365,7 +375,7 @@ export function createAccumulator(app, { after = null } = {}) {
       return {
         time: `${date} ${hour}:00`,
         requests: h.r,
-        uus: h.ips.size,
+        uus: uuOf(h),
         bytes: h.b,
         ...rates(h),
         metrics: { ...emptyMetrics(), ...h.mt }
@@ -389,7 +399,7 @@ export function createAccumulator(app, { after = null } = {}) {
     return {
       summary: {
         requests: total.r,
-        uus: total.ips.size,
+        uus: app.uu ? Object.values(cat.days).reduce((a, d) => a + d.u, 0) : total.ips.size,
         bytes: total.b,
         ...rates(total),
         metrics: { ...emptyMetrics(), ...total.mt }
@@ -431,7 +441,7 @@ export function createAccumulator(app, { after = null } = {}) {
         date: month,
         days: daily.length,
         requests: total.r,
-        uus: cat.months[month]?.size || 0, // 月間ユニーク (月内の重複を除いた件数)
+        uus: app.uu ? cat.monthCounts[month] || 0 : cat.months[month]?.size || 0, // 月間ユニーク (月内の重複を除いた件数)
         bytes: total.b,
         ...rates(total),
         metrics: { ...emptyMetrics(), ...total.mt },

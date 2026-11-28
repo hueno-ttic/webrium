@@ -6,9 +6,9 @@ name: Update data
 
 on:
   workflow_dispatch:
-  # 毎日自動で動かす場合は、下の 2 行のコメントを外す (06:10 JST)
-  # schedule:
-  #   - cron: '10 21 * * *'
+  # 毎時 7 分に実行 (GitHub 側が混みやすい 0 分ちょうどを避ける)。中身が変わっていなければコミットしない
+  schedule:
+    - cron: '7 * * * *'
 
 permissions:
   contents: write

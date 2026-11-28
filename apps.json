@@ -1,0 +1,88 @@
+{
+  "title": "Webrium",
+  "tzOffsetHours": 9,
+  "apps": [
+    {
+      "id": "magimira-wordle",
+      "name": "マジミラdle",
+      "description": "マジカルミライの演奏曲を当てる Wordle 風ゲーム",
+      "url": "https://magimira-wordle.tt-ic.com/",
+      "data": {
+        "url": "data/magimira-wordle/index.json",
+        "legacyUrl": "https://hueno-ttic.github.io/magimira_wordle_view/data/logs_summary.json",
+        "legacyBreakdowns": {
+          "wordle": { "total": "wordle_guesses", "daily": "wordle" },
+          "langs": { "total": "wordle_langs", "daily": "langs" }
+        }
+      },
+      "internalDomains": ["magimira-wordle.tt-ic.com", "hueno-ttic.github.io"],
+      "validPaths": [
+        "/", "/index.html", "/css/style.css", "/js/app.js", "/js/data.js", "/favicon.jpg", "/favicon.ico",
+        "/track/play", "/setlist.html", "/js/setlist-data.js", "/js/setlist.js"
+      ],
+      "metrics": [
+        {
+          "id": "pvs", "label": "ページビュー (PV)", "short": "PV", "hint": "インデックス読込数", "role": "pv",
+          "match": { "paths": ["/", "/index.html"] }
+        },
+        {
+          "id": "plays", "label": "ゲームプレイ回数", "short": "プレイ", "hint": "完了プレイ数",
+          "match": { "pathPrefix": "/track/play", "status": "200" }
+        },
+        {
+          "id": "setlists", "label": "セトリアクセス数", "short": "セトリ", "hint": "セトリ閲覧数",
+          "match": { "pathPrefix": "/setlist.html" }
+        }
+      ],
+      "breakdowns": [
+        {
+          "id": "wordle",
+          "metric": "plays",
+          "keys": [
+            { "key": "1", "label": "1回" }, { "key": "2", "label": "2回" }, { "key": "3", "label": "3回" },
+            { "key": "4", "label": "4回" }, { "key": "5", "label": "5回" }, { "key": "6", "label": "6回" },
+            { "key": "7", "label": "7回" }, { "key": "8", "label": "8回" }, { "key": "fail", "label": "失敗" }
+          ],
+          "cases": [
+            { "when": { "query": { "won": "true" } }, "param": "guesses", "allow": ["1", "2", "3", "4", "5", "6", "7", "8"] },
+            { "when": { "query": { "won": "false" } }, "value": "fail" }
+          ]
+        },
+        {
+          "id": "langs",
+          "metric": "plays",
+          "keys": [
+            { "key": "ja", "label": "日本語" }, { "key": "en", "label": "English" }, { "key": "ko", "label": "한국어" },
+            { "key": "zh", "label": "中文 (简体)" }, { "key": "other", "label": "その他" }
+          ],
+          "cases": [
+            { "param": "lang", "lowercase": true, "allow": ["ja", "en", "ko", "zh"], "otherwise": "other", "missing": "ja" }
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "title": "ゲーム結果",
+          "charts": [
+            {
+              "type": "bars", "breakdown": "wordle",
+              "title": "Wordle 試行回数分布", "subtitle": "ゲームクリアまでの手数分布 (1〜8回 & 失敗)"
+            },
+            {
+              "type": "share", "breakdown": "wordle",
+              "title": "ゲームクリア成否比率", "subtitle": "成功 (Clear) vs 失敗 (Failed)",
+              "groups": [
+                { "label": "成功 (Clear)", "keys": ["1", "2", "3", "4", "5", "6", "7", "8"] },
+                { "label": "失敗 (Failed)", "keys": ["fail"] }
+              ]
+            },
+            {
+              "type": "share", "breakdown": "langs", "hideZero": true,
+              "title": "プレイ言語比率", "subtitle": "ゲーム終了時のUI言語 (lang無し=日本語)"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

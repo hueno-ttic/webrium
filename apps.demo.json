@@ -1,0 +1,417 @@
+{
+  "title": "Webrium",
+  "tzOffsetHours": 9,
+  "apps": [
+    {
+      "id": "magimira-wordle",
+      "name": "マジミラdle",
+      "description": "マジカルミライの演奏曲を当てる Wordle 風ゲーム",
+      "url": "https://magimira-wordle.tt-ic.com/",
+      "data": {
+        "url": "data/magimira-wordle/index.json",
+        "legacyUrl": "https://hueno-ttic.github.io/magimira_wordle_view/data/logs_summary.json",
+        "legacyBreakdowns": {
+          "wordle": {
+            "total": "wordle_guesses",
+            "daily": "wordle"
+          },
+          "langs": {
+            "total": "wordle_langs",
+            "daily": "langs"
+          }
+        }
+      },
+      "internalDomains": [
+        "magimira-wordle.tt-ic.com",
+        "hueno-ttic.github.io"
+      ],
+      "validPaths": [
+        "/",
+        "/index.html",
+        "/css/style.css",
+        "/js/app.js",
+        "/js/data.js",
+        "/favicon.jpg",
+        "/favicon.ico",
+        "/track/play",
+        "/setlist.html",
+        "/js/setlist-data.js",
+        "/js/setlist.js"
+      ],
+      "metrics": [
+        {
+          "id": "pvs",
+          "label": "ページビュー (PV)",
+          "short": "PV",
+          "hint": "インデックス読込数",
+          "role": "pv",
+          "match": {
+            "paths": [
+              "/",
+              "/index.html"
+            ]
+          }
+        },
+        {
+          "id": "plays",
+          "label": "ゲームプレイ回数",
+          "short": "プレイ",
+          "hint": "完了プレイ数",
+          "match": {
+            "pathPrefix": "/track/play",
+            "status": "200"
+          }
+        },
+        {
+          "id": "setlists",
+          "label": "セトリアクセス数",
+          "short": "セトリ",
+          "hint": "セトリ閲覧数",
+          "match": {
+            "pathPrefix": "/setlist.html"
+          }
+        }
+      ],
+      "breakdowns": [
+        {
+          "id": "wordle",
+          "metric": "plays",
+          "keys": [
+            {
+              "key": "1",
+              "label": "1回"
+            },
+            {
+              "key": "2",
+              "label": "2回"
+            },
+            {
+              "key": "3",
+              "label": "3回"
+            },
+            {
+              "key": "4",
+              "label": "4回"
+            },
+            {
+              "key": "5",
+              "label": "5回"
+            },
+            {
+              "key": "6",
+              "label": "6回"
+            },
+            {
+              "key": "7",
+              "label": "7回"
+            },
+            {
+              "key": "8",
+              "label": "8回"
+            },
+            {
+              "key": "fail",
+              "label": "失敗"
+            }
+          ],
+          "cases": [
+            {
+              "when": {
+                "query": {
+                  "won": "true"
+                }
+              },
+              "param": "guesses",
+              "allow": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8"
+              ]
+            },
+            {
+              "when": {
+                "query": {
+                  "won": "false"
+                }
+              },
+              "value": "fail"
+            }
+          ]
+        },
+        {
+          "id": "langs",
+          "metric": "plays",
+          "keys": [
+            {
+              "key": "ja",
+              "label": "日本語"
+            },
+            {
+              "key": "en",
+              "label": "English"
+            },
+            {
+              "key": "ko",
+              "label": "한국어"
+            },
+            {
+              "key": "zh",
+              "label": "中文 (简体)"
+            },
+            {
+              "key": "other",
+              "label": "その他"
+            }
+          ],
+          "cases": [
+            {
+              "param": "lang",
+              "lowercase": true,
+              "allow": [
+                "ja",
+                "en",
+                "ko",
+                "zh"
+              ],
+              "otherwise": "other",
+              "missing": "ja"
+            }
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "title": "ゲーム結果",
+          "charts": [
+            {
+              "type": "bars",
+              "breakdown": "wordle",
+              "title": "Wordle 試行回数分布",
+              "subtitle": "ゲームクリアまでの手数分布 (1〜8回 & 失敗)"
+            },
+            {
+              "type": "share",
+              "breakdown": "wordle",
+              "title": "ゲームクリア成否比率",
+              "subtitle": "成功 (Clear) vs 失敗 (Failed)",
+              "groups": [
+                {
+                  "label": "成功 (Clear)",
+                  "keys": [
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5",
+                    "6",
+                    "7",
+                    "8"
+                  ]
+                },
+                {
+                  "label": "失敗 (Failed)",
+                  "keys": [
+                    "fail"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "share",
+              "breakdown": "langs",
+              "hideZero": true,
+              "title": "プレイ言語比率",
+              "subtitle": "ゲーム終了時のUI言語 (lang無し=日本語)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo-quiz",
+      "name": "デモ: 曲名クイズ",
+      "demo": true,
+      "description": "合成データ (架空のアクセス)",
+      "data": {
+        "url": "data/demo-quiz/index.json"
+      },
+      "internalDomains": [
+        "quiz.example.com"
+      ],
+      "validPaths": [
+        "/",
+        "/index.html",
+        "/app.js",
+        "/style.css",
+        "/api/answer"
+      ],
+      "metrics": [
+        {
+          "id": "pvs",
+          "label": "ページビュー (PV)",
+          "short": "PV",
+          "hint": "トップ読込数",
+          "role": "pv",
+          "match": {
+            "paths": [
+              "/",
+              "/index.html"
+            ]
+          }
+        },
+        {
+          "id": "answers",
+          "label": "回答数",
+          "short": "回答",
+          "hint": "回答の送信数",
+          "match": {
+            "pathPrefix": "/api/answer",
+            "status": "200"
+          }
+        }
+      ],
+      "breakdowns": [
+        {
+          "id": "result",
+          "metric": "answers",
+          "keys": [
+            {
+              "key": "true",
+              "label": "正解"
+            },
+            {
+              "key": "false",
+              "label": "不正解"
+            }
+          ],
+          "cases": [
+            {
+              "param": "correct",
+              "allow": [
+                "true",
+                "false"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "level",
+          "metric": "answers",
+          "keys": [
+            {
+              "key": "easy",
+              "label": "かんたん"
+            },
+            {
+              "key": "normal",
+              "label": "ふつう"
+            },
+            {
+              "key": "hard",
+              "label": "むずかしい"
+            }
+          ],
+          "cases": [
+            {
+              "param": "level",
+              "lowercase": true,
+              "allow": [
+                "easy",
+                "normal",
+                "hard"
+              ],
+              "missing": "normal"
+            }
+          ]
+        }
+      ],
+      "sections": [
+        {
+          "title": "クイズ結果",
+          "charts": [
+            {
+              "type": "share",
+              "breakdown": "result",
+              "title": "正答率",
+              "subtitle": "正解 vs 不正解",
+              "groups": [
+                {
+                  "label": "正解",
+                  "keys": [
+                    "true"
+                  ]
+                },
+                {
+                  "label": "不正解",
+                  "keys": [
+                    "false"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "bars",
+              "breakdown": "level",
+              "title": "難易度別の回答数",
+              "subtitle": "level パラメータ別"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo-gallery",
+      "name": "デモ: イラスト倉庫",
+      "demo": true,
+      "description": "合成データ (架空のアクセス)",
+      "data": {
+        "url": "data/demo-gallery/index.json"
+      },
+      "internalDomains": [
+        "gallery.example.com"
+      ],
+      "validPathPrefixes": [
+        "/img/",
+        "/dl/"
+      ],
+      "validPaths": [
+        "/",
+        "/index.html",
+        "/gallery.html",
+        "/about.html",
+        "/main.js",
+        "/main.css"
+      ],
+      "metrics": [
+        {
+          "id": "pvs",
+          "label": "ページビュー (PV)",
+          "short": "PV",
+          "hint": "HTMLページの読込数",
+          "role": "pv",
+          "match": {
+            "pathSuffix": [
+              "/",
+              ".html"
+            ]
+          }
+        },
+        {
+          "id": "downloads",
+          "label": "ダウンロード数",
+          "short": "DL",
+          "hint": "/dl/ 配下の取得数",
+          "match": {
+            "pathPrefix": "/dl/",
+            "status": "200"
+          }
+        }
+      ]
+    }
+  ]
+}

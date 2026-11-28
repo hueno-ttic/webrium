@@ -1,0 +1,38 @@
+# 旧ツール (magimira_wordle_view) の要約 JSON を取り込み、data/ を更新してコミットする。
+# 扱うのは公開済みの統計 JSON だけなので、AWS の認証情報などのシークレットは不要。
+# ログからの集計 (scripts/aggregate.mjs) に切り替えたら、このワークフローは不要になる
+# (取り込みスクリプトが実行を拒否して失敗するので、その時点で削除する)。
+name: Update data
+
+on:
+  workflow_dispatch:
+  # 毎日自動で動かす場合は、下の 2 行のコメントを外す (06:10 JST)
+  # schedule:
+  #   - cron: '10 21 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Import legacy summary
+        run: node scripts/import-legacy.mjs magimira-wordle
+      - name: Commit if changed
+        run: |
+          git add data
+          if git diff --cached --quiet; then
+            echo "変更なし"
+          else
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "data: 旧データの取り込みを更新"
+            git push
+          fi

@@ -10,7 +10,8 @@
 // 状態ファイルは持たない。毎回フォルダ内のログを読み直し、UU は実行中のメモリ上でだけ数える。
 // そのため「月を確定できる」のは、その月のログが月初から揃っているときだけ:
 //   ・ログが月初より前から揃っている月         -> 再集計して上書き (当月と、保持期間内の過去月)
-//   ・ログが月の途中からしか無く、既に出力済み -> 触らない (ログが期限切れになった確定済みの月)
+//   ・ログは月の途中からだが、出力済みの全日を件数で下回らない -> 上書き (計測を始めた最初の月)
+//   ・それ以外で既に出力済み                   -> 触らない (ログが期限切れになった確定済みの月)
 // S3 側のログ保持期間は 62 日以上にしておくと、月が終わったあと必ずもう一度、全日分で再集計される。
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -72,6 +73,13 @@ for (const file of files) {
 }
 
 const { docs, firstDate } = acc.finalizeMonths();
+
+// 出力済みのどの日についても、今回の集計が件数を下回っていないか。
+// ログが期限切れで欠けた月は必ず下回る日が出るので、上書きせずに据え置ける
+function coversExisting(existing, fresh) {
+  const now = new Map(fresh.all.daily.map((r) => [r.date, r.requests]));
+  return existing.all.daily.every((r) => (now.get(r.date) ?? -1) >= r.requests);
+}
 mkdirSync(outDir, { recursive: true });
 
 const written = [];
@@ -86,9 +94,16 @@ for (const [month, doc] of Object.entries(docs)) {
   if (!existsSync(path)) {
     writeFileSync(path, JSON.stringify(doc));
     written.push(month);
-  } else if (complete) {
-    const out = cutover ? mergeCutoverMonth(JSON.parse(readFileSync(path, 'utf8')), doc, after, app.metrics.map((m) => m.id)) : doc;
+    continue;
+  }
+  const existing = JSON.parse(readFileSync(path, 'utf8'));
+  if (complete) {
+    const out = cutover ? mergeCutoverMonth(existing, doc, after, app.metrics.map((m) => m.id)) : doc;
     writeFileSync(path, JSON.stringify(out));
+    written.push(month);
+  } else if (!cutover && coversExisting(existing, doc)) {
+    // 月の途中から計測を始めた最初の月など。ログは月初からは無いが、出力済みの日はすべて数え直せている
+    writeFileSync(path, JSON.stringify(doc));
     written.push(month);
   } else {
     frozen.push(month);

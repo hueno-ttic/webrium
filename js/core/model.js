@@ -159,7 +159,8 @@ export function breakdownFor(stats, id, range) {
   const total = stats?.breakdowns?.[id] || {};
   if (!range) return { values: total, exact: true };
   const rows = filterDaily(stats, range);
-  if (!(stats.daily || []).some((d) => d.breakdowns?.[id])) return { values: total, exact: false };
+  // 日次の行が 1 つも無い (まだアクセスが無い) のは「内訳が無い旧データ」ではないので、そのまま空を返す
+  if ((stats.daily || []).length && !(stats.daily || []).some((d) => d.breakdowns?.[id])) return { values: total, exact: false };
   return { values: mergeDicts(rows.map((d) => d.breakdowns?.[id])), exact: true };
 }
 
@@ -169,7 +170,7 @@ export function dimFor(stats, name, range) {
   if (!range) return { rows: total, exact: true };
   // 旧データから移行した期間は内訳を「期間全体の合算」でしか持たない。そこに掛かる範囲は合算値を出す
   if (stats.baselineThrough && range.from <= stats.baselineThrough) return { rows: total, exact: false };
-  if (!(stats.daily || []).some((d) => d.dims?.[name])) return { rows: total, exact: false };
+  if ((stats.daily || []).length && !(stats.daily || []).some((d) => d.dims?.[name])) return { rows: total, exact: false };
   const merged = mergeDicts(filterDaily(stats, range).map((d) => d.dims?.[name]));
   const rows = Object.keys(merged).map((k) => ({ key: k, value: merged[k] })).sort((a, b) => b.value - a.value);
   return { rows, exact: true };

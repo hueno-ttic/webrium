@@ -9,9 +9,9 @@ name: Update data
 
 on:
   workflow_dispatch:
-  # 毎時 7 分に実行 (GitHub 側が混みやすい 0 分ちょうどを避ける)。中身が変わっていなければコミットしない
+  # 毎時 52 分に実行 (GitHub 側が混みやすい 0 分ちょうどを避ける)。中身が変わっていなければコミットしない
   schedule:
-    - cron: '7 * * * *'
+    - cron: '52 * * * *'
 
 permissions:
   contents: write

@@ -7,19 +7,30 @@
 #      値は vocaloidp_card_match の infra/aws/access-logs.yaml の出力。認証は OIDC で、長期のアクセスキーは使わない。
 name: Update data
 
+#
+# 毎時の実行のしくみ (連鎖):
+#   GitHub の schedule は大きく間引かれる (30 分おきの指定でも 1 日 3 回ほどしか走らない) ので、頼りにしない。
+#   代わりに、実行のたびに next ジョブが「約 1 時間後の次回」を自分で起動する。
+#   待ち時間は Environment "hourly" の Wait timer (59 分) で作る。待っている間は実行時間を使わない。
+#   ・連鎖を始める / やり直す: Actions の Run workflow で chain にチェックを入れて実行する
+#   ・連鎖が切れたとき: schedule の実行が気づいて始め直す (update ジョブの最後のステップ)
+#   ・止める: 待機中の実行を Cancel し、下の schedule をコメントアウトする
+#   Environment の Wait timer を外すと待たずに連鎖してしまうので、next ジョブ側でも経過時間を確かめている。
 on:
   workflow_dispatch:
-  # 毎時 52 分に実行 (GitHub 側が混みやすい 0 分ちょうどを避ける)。中身が変わっていなければコミットしない
+    inputs:
+      chain:
+        description: 約 1 時間後の次回実行を予約する (毎時更新の連鎖。手動で 1 回動かすだけならオフのまま)
+        type: boolean
+        default: false
+  # 連鎖が切れたときの保険。GitHub 側の都合で 1 日に数回しか走らない
   schedule:
     - cron: '52 * * * *'
 
 permissions:
   contents: write
   id-token: write # AWS へ OIDC でサインインするため
-
-concurrency:
-  group: update-data
-  cancel-in-progress: false
+  actions: write # 次回の実行を起動するため
 
 env:
   VCM_LOGS_ROLE_ARN: ${{ vars.VCM_LOGS_ROLE_ARN }}
@@ -28,6 +39,10 @@ env:
 jobs:
   update:
     runs-on: ubuntu-latest
+    # 同時に 2 つ走って push がぶつからないようにする
+    concurrency:
+      group: update-data
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -77,3 +92,38 @@ jobs:
             git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "data: 統計データを更新"
             git push
           fi
+
+      # schedule で走ったとき: 連鎖 (手動起動の実行) が 1 つも動いていなければ、始め直す
+      - name: 連鎖が切れていたら始め直す
+        if: always() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          alive=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow update-data.yml --event workflow_dispatch --limit 20 \
+            --json status --jq '[.[] | select(.status != "completed")] | length')
+          echo "動いている連鎖: $alive"
+          if [ "$alive" = "0" ]; then
+            gh workflow run update-data.yml --repo "$GITHUB_REPOSITORY" --ref main -f chain=true
+            echo "連鎖を始め直しました"
+          fi
+
+  # 約 1 時間後に次回を起動する。待ち時間は Environment "hourly" の Wait timer (59 分)
+  next:
+    needs: update
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.chain
+    runs-on: ubuntu-latest
+    environment: hourly
+    steps:
+      - name: 次回の実行を起動
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Wait timer が外れていると待たずにここへ来る。その場合は連鎖を止める (止まらない連続実行を防ぐ)
+          created=$(gh run view "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --json createdAt --jq .createdAt)
+          waited=$(( $(date -u +%s) - $(date -u -d "$created" +%s) ))
+          echo "この実行の開始から ${waited} 秒"
+          if [ "$waited" -lt 1800 ]; then
+            echo "::error::待ち時間が 30 分未満です。Environment hourly の Wait timer を確認してください。連鎖を止めます"
+            exit 1
+          fi
+          gh workflow run update-data.yml --repo "$GITHUB_REPOSITORY" --ref main -f chain=true

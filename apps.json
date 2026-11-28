@@ -1,6 +1,7 @@
 {
   "title": "Webrium",
   "tzOffsetHours": 9,
+  "updateUrl": "https://github.com/hueno-ttic/webrium/actions/workflows/update-data.yml",
   "apps": [
     {
       "id": "magimira-wordle",

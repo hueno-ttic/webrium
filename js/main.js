@@ -234,6 +234,13 @@ function renderNav(r) {
         h('span', { class: 'nav-name' }, a.name),
         a.status === 'ok' ? null : h('span', { class: 'nav-state' }, a.status === 'loading' ? '…' : '未取得')))),
     h('div', { class: 'nav-group nav-foot' },
+      // 集計は GitHub Actions で動くので、ここからは起動画面を開くだけ (起動には GitHub へのサインインが要る)
+      /^https:\/\//.test(registry.updateUrl || '')
+        ? h('a', {
+          href: registry.updateUrl, target: '_blank', rel: 'noopener', class: 'nav-link',
+          title: 'GitHub の実行画面を開きます。Run workflow を押すと 1 分ほどで反映されます'
+        }, h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, '↻'), '今すぐ更新', h('span', { class: 'nav-state', 'aria-hidden': 'true' }, '↗'))
+        : null,
       link('#/add', r.name === 'add', h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, '＋'), 'アプリを追加'),
       h('button', {
         type: 'button', class: 'nav-link',

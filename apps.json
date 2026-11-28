@@ -97,8 +97,8 @@
         ]
       },
       "internalDomains": ["vocaloidp-card-match.tt-ic.com"],
-      "validPaths": ["/", "/index.html", "/version.txt"],
-      "validPathPrefixes": ["/css/", "/js/", "/data/", "/track/"],
+      "validPaths": ["/", "/index.html", "/version.txt", "/favicon.ico"],
+      "validPathPrefixes": ["/css/", "/js/", "/data/", "/sprites/", "/track/"],
       "uu": {
         "daily": { "paths": ["/track/visit"], "query": { "d": "1" } },
         "monthly": { "paths": ["/track/visit"], "query": { "m": "1" } }

@@ -152,6 +152,16 @@
           "cases": [{ "when": { "query": { "mode": "solo" } }, "param": "cleared", "allow": ["0", "1"] }]
         },
         {
+          "id": "starts_v2", "metric": "starts",
+          "keys": [{"key": "1", "label": "sv 付きの開始数"}],
+          "cases": [{"when": {"query": {"sv": true}}, "value": "1"}]
+        },
+        {
+          "id": "ends_v2", "metric": "ends",
+          "keys": [{"key": "1", "label": "sv 付きの完了数"}],
+          "cases": [{"when": {"query": {"sv": true}}, "value": "1"}]
+        },
+        {
           "id": "ready_sec", "metric": "readies",
           "keys": [
             {"key": "0", "label": "待ちなし"}, {"key": "3", "label": "〜3秒"}, {"key": "5", "label": "〜5秒"}, {"key": "10", "label": "〜10秒"},
@@ -386,7 +396,7 @@
         {
           "title": "離脱",
           "charts": [
-            {"type": "rates", "base": "starts", "title": "開始数に対する割合", "subtitle": "スタートを押したゲームがどこまで進んだか", "items": [{"metric": "readies", "label": "準備完了"}, {"metric": "ends", "label": "完了 (結果画面まで)"}, {"metric": "quits", "label": "途中終了"}], "note": "※ 画面を離れたあと戻って最後まで遊ぶと、途中終了と完了の両方に数えます"},
+            {"type": "rates", "base": {"breakdown": "starts_v2", "key": "1", "label": "開始数"}, "title": "開始数に対する割合", "subtitle": "スタートを押したゲームがどこまで進んだか", "items": [{"metric": "readies", "label": "準備完了"}, {"breakdown": "ends_v2", "key": "1", "label": "完了 (結果画面まで)"}, {"metric": "quits", "label": "途中終了"}], "note": "※ 準備・離脱を記録し始めた 2026-11-29 以降の開始数が分母です。画面を離れたあと戻って最後まで遊ぶと、途中終了と完了の両方に数えます"},
             {"type": "share", "breakdown": "quit_at", "title": "やめた場面", "subtitle": "準備中 / ゲーム中"},
             {"type": "share", "breakdown": "quit_how", "title": "やめ方", "subtitle": "やめるボタン / 画面を閉じた・離れた"}
           ]
@@ -426,7 +436,7 @@
           "charts": [
             {"type": "bars", "breakdown": "duo_diff", "title": "ふたり用の点差", "subtitle": "完了したゲームの点差"},
             {"type": "share", "breakdown": "after_act", "title": "結果画面のあとの操作", "subtitle": "もう一度あそぶ / 設定にもどる"},
-            {"type": "rates", "base": "ends", "title": "完了数に対する割合", "subtitle": "結果画面まで進んだゲームのうち", "items": [{"metric": "shares", "label": "X への投稿ボタン"}, {"metric": "afters", "label": "結果画面のあとの操作"}]}
+            {"type": "rates", "base": {"breakdown": "ends_v2", "key": "1", "label": "完了数"}, "title": "完了数に対する割合", "subtitle": "結果画面まで進んだゲームのうち", "items": [{"metric": "shares", "label": "X への投稿ボタン"}, {"metric": "afters", "label": "結果画面のあとの操作"}], "note": "※ 2026-11-29 以降の完了数が分母です"}
           ]
         },
         {

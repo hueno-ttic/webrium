@@ -70,6 +70,7 @@ python3 -m http.server 8377
     // 内訳ではなく、指標どうしの割合 (base を 100% として items を並べる)
     { "type": "rates", "base": "plays", "title": "プレイ数に対する割合",
       "items": [{ "metric": "shares", "label": "結果を共有" }] }
+    // base と items には { "breakdown": "id", "key": "値", "label": "..." } も書ける (内訳の 1 つの値を数として使う)
   ]
 }]
 ```

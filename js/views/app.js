@@ -57,11 +57,16 @@ function appHeader(ctx, app, rows) {
 function customChart(app, stats, range, def, summary) {
   // rates: 基準の指標 (base) に対する各指標の割合。例: 開始数に対する準備完了・完了・途中終了
   if (def.type === 'rates') {
-    const name = (id) => app.metrics.find((m) => m.id === id)?.label || id;
-    const base = summary.metrics?.[def.base] || 0;
-    const rows = (def.items || []).map((it, i) => ({ label: it.label || name(it.metric), value: summary.metrics?.[it.metric] || 0, slot: i + 1 }));
+    // 参照先は指標 ("starts" / { metric }) か、内訳の 1 つの値 ({ breakdown, key })。
+    // 後者は「ある項目が付いているログだけ」を分母にしたいときに使う
+    const ref = (r) => (typeof r === 'string' ? { metric: r } : r || {});
+    const name = (r) => r.label || app.metrics.find((m) => m.id === r.metric)?.label || r.metric || r.breakdown;
+    const count = (r) => (r.breakdown ? breakdownFor(stats, r.breakdown, range).values[r.key] : summary.metrics?.[r.metric]) || 0;
+    const baseRef = ref(def.base);
+    const base = count(baseRef);
+    const rows = (def.items || []).map((it, i) => ({ label: name(ref(it)), value: count(ref(it)), slot: i + 1 }));
     const body = base > 0
-      ? [h('p', { class: 'card-sub' }, `${name(def.base)} ${fmtNum(base)} を 100% とした割合`), barList(rows, { limit: rows.length, expandable: false, total: base, scaleMax: base })]
+      ? [h('p', { class: 'card-sub' }, `${name(baseRef)} ${fmtNum(base)} を 100% とした割合`), barList(rows, { limit: rows.length, expandable: false, total: base, scaleMax: base })]
       : h('p', { class: 'empty' }, 'データがありません');
     return card({ title: def.title, subtitle: def.subtitle, note: def.note || null }, body);
   }

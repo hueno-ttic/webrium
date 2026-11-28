@@ -115,6 +115,22 @@
         {
           "id": "ends", "label": "ゲーム完了数", "short": "完了", "hint": "結果画面まで進んだ回数",
           "match": { "paths": ["/track/end"], "status": ["200", "304"] }
+        },
+        {
+          "id": "readies", "label": "準備完了数", "short": "準備完了", "hint": "盤面が出た回数",
+          "match": {"paths": ["/track/ready"], "status": ["200", "304"]}
+        },
+        {
+          "id": "quits", "label": "途中終了数", "short": "途中終了", "hint": "やめる・画面を離れた回数",
+          "match": {"paths": ["/track/quit"], "status": ["200", "304"]}
+        },
+        {
+          "id": "afters", "label": "結果画面のあとの操作", "short": "結果後", "hint": "もう一度 / 設定にもどる",
+          "match": {"paths": ["/track/after"], "status": ["200", "304"]}
+        },
+        {
+          "id": "shares", "label": "X への投稿ボタン", "short": "投稿", "hint": "投稿ボタンを押した回数",
+          "match": {"paths": ["/track/share"], "status": ["200", "304"]}
         }
       ],
       "breakdowns": [
@@ -134,6 +150,216 @@
           "id": "solo_result", "metric": "ends",
           "keys": [{ "key": "1", "label": "クリア" }, { "key": "0", "label": "ターン切れ" }],
           "cases": [{ "when": { "query": { "mode": "solo" } }, "param": "cleared", "allow": ["0", "1"] }]
+        },
+        {
+          "id": "ready_sec", "metric": "readies",
+          "keys": [
+            {"key": "0", "label": "待ちなし"}, {"key": "3", "label": "〜3秒"}, {"key": "5", "label": "〜5秒"}, {"key": "10", "label": "〜10秒"},
+            {"key": "15", "label": "〜15秒"}, {"key": "20", "label": "〜20秒"}, {"key": "30", "label": "〜30秒"}, {"key": "45", "label": "〜45秒"},
+            {"key": "60", "label": "〜60秒"}, {"key": "90", "label": "〜90秒"}, {"key": "120", "label": "〜120秒"}, {"key": "over", "label": "120秒超"}
+          ],
+          "cases": [{"when": {"query": {"sv": true}}, "param": "secb", "allow": ["0", "3", "5", "10", "15", "20", "30", "45", "60", "90", "120", "over"]}]
+        },
+        {
+          "id": "ready_sec_sp", "metric": "readies",
+          "keys": [
+            {"key": "0", "label": "待ちなし"}, {"key": "3", "label": "〜3秒"}, {"key": "5", "label": "〜5秒"}, {"key": "10", "label": "〜10秒"},
+            {"key": "15", "label": "〜15秒"}, {"key": "20", "label": "〜20秒"}, {"key": "30", "label": "〜30秒"}, {"key": "45", "label": "〜45秒"},
+            {"key": "60", "label": "〜60秒"}, {"key": "90", "label": "〜90秒"}, {"key": "120", "label": "〜120秒"}, {"key": "over", "label": "120秒超"}
+          ],
+          "cases": [{"when": {"query": {"sv": true, "dev": "sp"}}, "param": "secb", "allow": ["0", "3", "5", "10", "15", "20", "30", "45", "60", "90", "120", "over"]}]
+        },
+        {
+          "id": "ready_sec_pc", "metric": "readies",
+          "keys": [
+            {"key": "0", "label": "待ちなし"}, {"key": "3", "label": "〜3秒"}, {"key": "5", "label": "〜5秒"}, {"key": "10", "label": "〜10秒"},
+            {"key": "15", "label": "〜15秒"}, {"key": "20", "label": "〜20秒"}, {"key": "30", "label": "〜30秒"}, {"key": "45", "label": "〜45秒"},
+            {"key": "60", "label": "〜60秒"}, {"key": "90", "label": "〜90秒"}, {"key": "120", "label": "〜120秒"}, {"key": "over", "label": "120秒超"}
+          ],
+          "cases": [{"when": {"query": {"sv": true, "dev": "pc"}}, "param": "secb", "allow": ["0", "3", "5", "10", "15", "20", "30", "45", "60", "90", "120", "over"]}]
+        },
+        {
+          "id": "ready_res", "metric": "readies",
+          "keys": [
+            {"key": "ok", "label": "全曲準備できた"}, {"key": "partial", "label": "一部できなかった"}, {"key": "blocked", "label": "事前の準備ができない端末"}, {"key": "timeout", "label": "打ち切り"},
+            {"key": "error", "label": "初期化に失敗"}
+          ],
+          "cases": [{"when": {"query": {"sv": true}}, "param": "res", "allow": ["ok", "partial", "blocked", "timeout", "error"]}]
+        },
+        {
+          "id": "quit_at", "metric": "quits",
+          "keys": [
+            {"key": "loading", "label": "準備中"}, {"key": "game", "label": "ゲーム中"}
+          ],
+          "cases": [{"when": {"query": {"sv": true}}, "param": "at", "allow": ["loading", "game"]}]
+        },
+        {
+          "id": "quit_how", "metric": "quits",
+          "keys": [
+            {"key": "button", "label": "やめるボタン"}, {"key": "leave", "label": "画面を閉じた・離れた"}
+          ],
+          "cases": [{"when": {"query": {"sv": true}}, "param": "how", "allow": ["button", "leave"]}]
+        },
+        {
+          "id": "easy_result", "metric": "ends",
+          "keys": [
+            {"key": "1", "label": "クリア"}, {"key": "0", "label": "ターン切れ"}
+          ],
+          "cases": [{"when": {"query": {"mode": "solo", "level": "easy"}}, "param": "cleared", "allow": ["0", "1"]}]
+        },
+        {
+          "id": "easy_miss", "metric": "ends",
+          "keys": [
+            {"key": "0", "label": "0回"}, {"key": "1", "label": "1回"}, {"key": "2", "label": "2回"}, {"key": "3", "label": "3回"},
+            {"key": "4", "label": "4回"}, {"key": "5", "label": "5回"}, {"key": "6", "label": "6回"}, {"key": "7", "label": "7回"},
+            {"key": "more", "label": "8回以上"}
+          ],
+          "cases": [{"when": {"query": {"mode": "solo", "level": "easy", "sv": true}}, "param": "miss", "allow": ["0", "1", "2", "3", "4", "5", "6", "7"], "otherwise": "more"}]
+        },
+        {
+          "id": "easy_left", "metric": "ends",
+          "keys": [
+            {"key": "0", "label": "残り0"}, {"key": "1", "label": "残り1"}, {"key": "2", "label": "残り2"}, {"key": "3", "label": "残り3"},
+            {"key": "4", "label": "残り4"}, {"key": "5", "label": "残り5"}, {"key": "6", "label": "残り6"}, {"key": "7", "label": "残り7"},
+            {"key": "8", "label": "残り8"}, {"key": "9", "label": "残り9"}, {"key": "10", "label": "残り10"}, {"key": "11", "label": "残り11"},
+            {"key": "12", "label": "残り12"}
+          ],
+          "cases": [{"when": {"query": {"mode": "solo", "level": "easy", "sv": true}}, "param": "left", "allow": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]}]
+        },
+        {
+          "id": "easy_score", "metric": "ends",
+          "keys": [
+            {"key": "0", "label": "0点以下"}, {"key": "200", "label": "〜200点"}, {"key": "400", "label": "〜400点"}, {"key": "600", "label": "〜600点"},
+            {"key": "800", "label": "〜800点"}, {"key": "1000", "label": "〜1000点"}, {"key": "1200", "label": "〜1200点"}, {"key": "1500", "label": "〜1500点"},
+            {"key": "2000", "label": "〜2000点"}, {"key": "over", "label": "2000点超"}
+          ],
+          "cases": [{"when": {"query": {"mode": "solo", "level": "easy", "sv": true}}, "param": "scoreb", "allow": ["0", "200", "400", "600", "800", "1000", "1200", "1500", "2000", "over"]}]
+        },
+        {
+          "id": "easy_time", "metric": "ends",
+          "keys": [
+            {"key": "30", "label": "〜30秒"}, {"key": "60", "label": "〜1分"}, {"key": "90", "label": "〜1分30秒"}, {"key": "120", "label": "〜2分"},
+            {"key": "180", "label": "〜3分"}, {"key": "240", "label": "〜4分"}, {"key": "300", "label": "〜5分"}, {"key": "420", "label": "〜7分"},
+            {"key": "600", "label": "〜10分"}, {"key": "over", "label": "10分超"}
+          ],
+          "cases": [{"when": {"query": {"mode": "solo", "level": "easy", "sv": true}}, "param": "timeb", "allow": ["30", "60", "90", "120", "180", "240", "300", "420", "600", "over"]}]
+        },
+        {
+          "id": "normal_result", "metric": "ends",
+          "keys": [
+            {"key": "1", "label": "クリア"}, {"key": "0", "label": "ターン切れ"}
+          ],
+          "cases": [{"when": {"query": {"mode": "solo", "level": "normal"}}, "param": "cleared", "allow": ["0", "1"]}]
+        },
+        {
+          "id": "normal_miss", "metric": "ends",
+          "keys": [
+            {"key": "0", "label": "0回"}, {"key": "1", "label": "1回"}, {"key": "2", "label": "2回"}, {"key": "3", "label": "3回"},
+            {"key": "4", "label": "4回"}, {"key": "5", "label": "5回"}, {"key": "6", "label": "6回"}, {"key": "7", "label": "7回"},
+            {"key": "8", "label": "8回"}, {"key": "9", "label": "9回"}, {"key": "more", "label": "10回以上"}
+          ],
+          "cases": [{"when": {"query": {"mode": "solo", "level": "normal", "sv": true}}, "param": "miss", "allow": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"], "otherwise": "more"}]
+        },
+        {
+          "id": "normal_left", "metric": "ends",
+          "keys": [
+            {"key": "0", "label": "残り0"}, {"key": "1", "label": "残り1"}, {"key": "2", "label": "残り2"}, {"key": "3", "label": "残り3"},
+            {"key": "4", "label": "残り4"}, {"key": "5", "label": "残り5"}, {"key": "6", "label": "残り6"}, {"key": "7", "label": "残り7"},
+            {"key": "8", "label": "残り8"}, {"key": "9", "label": "残り9"}, {"key": "10", "label": "残り10"}, {"key": "11", "label": "残り11"},
+            {"key": "12", "label": "残り12"}, {"key": "13", "label": "残り13"}, {"key": "14", "label": "残り14"}, {"key": "15", "label": "残り15"},
+            {"key": "16", "label": "残り16"}, {"key": "17", "label": "残り17"}, {"key": "18", "label": "残り18"}
+          ],
+          "cases": [{"when": {"query": {"mode": "solo", "level": "normal", "sv": true}}, "param": "left", "allow": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18"]}]
+        },
+        {
+          "id": "normal_score", "metric": "ends",
+          "keys": [
+            {"key": "0", "label": "0点以下"}, {"key": "200", "label": "〜200点"}, {"key": "400", "label": "〜400点"}, {"key": "600", "label": "〜600点"},
+            {"key": "800", "label": "〜800点"}, {"key": "1000", "label": "〜1000点"}, {"key": "1200", "label": "〜1200点"}, {"key": "1500", "label": "〜1500点"},
+            {"key": "2000", "label": "〜2000点"}, {"key": "over", "label": "2000点超"}
+          ],
+          "cases": [{"when": {"query": {"mode": "solo", "level": "normal", "sv": true}}, "param": "scoreb", "allow": ["0", "200", "400", "600", "800", "1000", "1200", "1500", "2000", "over"]}]
+        },
+        {
+          "id": "normal_time", "metric": "ends",
+          "keys": [
+            {"key": "30", "label": "〜30秒"}, {"key": "60", "label": "〜1分"}, {"key": "90", "label": "〜1分30秒"}, {"key": "120", "label": "〜2分"},
+            {"key": "180", "label": "〜3分"}, {"key": "240", "label": "〜4分"}, {"key": "300", "label": "〜5分"}, {"key": "420", "label": "〜7分"},
+            {"key": "600", "label": "〜10分"}, {"key": "over", "label": "10分超"}
+          ],
+          "cases": [{"when": {"query": {"mode": "solo", "level": "normal", "sv": true}}, "param": "timeb", "allow": ["30", "60", "90", "120", "180", "240", "300", "420", "600", "over"]}]
+        },
+        {
+          "id": "hard_result", "metric": "ends",
+          "keys": [
+            {"key": "1", "label": "クリア"}, {"key": "0", "label": "ターン切れ"}
+          ],
+          "cases": [{"when": {"query": {"mode": "solo", "level": "hard"}}, "param": "cleared", "allow": ["0", "1"]}]
+        },
+        {
+          "id": "hard_miss", "metric": "ends",
+          "keys": [
+            {"key": "0", "label": "0回"}, {"key": "1", "label": "1回"}, {"key": "2", "label": "2回"}, {"key": "3", "label": "3回"},
+            {"key": "4", "label": "4回"}, {"key": "5", "label": "5回"}, {"key": "6", "label": "6回"}, {"key": "7", "label": "7回"},
+            {"key": "8", "label": "8回"}, {"key": "9", "label": "9回"}, {"key": "10", "label": "10回"}, {"key": "11", "label": "11回"},
+            {"key": "more", "label": "12回以上"}
+          ],
+          "cases": [{"when": {"query": {"mode": "solo", "level": "hard", "sv": true}}, "param": "miss", "allow": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"], "otherwise": "more"}]
+        },
+        {
+          "id": "hard_left", "metric": "ends",
+          "keys": [
+            {"key": "0", "label": "残り0"}, {"key": "1", "label": "残り1"}, {"key": "2", "label": "残り2"}, {"key": "3", "label": "残り3"},
+            {"key": "4", "label": "残り4"}, {"key": "5", "label": "残り5"}, {"key": "6", "label": "残り6"}, {"key": "7", "label": "残り7"},
+            {"key": "8", "label": "残り8"}, {"key": "9", "label": "残り9"}, {"key": "10", "label": "残り10"}, {"key": "11", "label": "残り11"},
+            {"key": "12", "label": "残り12"}, {"key": "13", "label": "残り13"}, {"key": "14", "label": "残り14"}, {"key": "15", "label": "残り15"},
+            {"key": "16", "label": "残り16"}, {"key": "17", "label": "残り17"}, {"key": "18", "label": "残り18"}, {"key": "19", "label": "残り19"},
+            {"key": "20", "label": "残り20"}, {"key": "21", "label": "残り21"}, {"key": "22", "label": "残り22"}, {"key": "23", "label": "残り23"},
+            {"key": "24", "label": "残り24"}
+          ],
+          "cases": [{"when": {"query": {"mode": "solo", "level": "hard", "sv": true}}, "param": "left", "allow": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24"]}]
+        },
+        {
+          "id": "hard_score", "metric": "ends",
+          "keys": [
+            {"key": "0", "label": "0点以下"}, {"key": "200", "label": "〜200点"}, {"key": "400", "label": "〜400点"}, {"key": "600", "label": "〜600点"},
+            {"key": "800", "label": "〜800点"}, {"key": "1000", "label": "〜1000点"}, {"key": "1200", "label": "〜1200点"}, {"key": "1500", "label": "〜1500点"},
+            {"key": "2000", "label": "〜2000点"}, {"key": "over", "label": "2000点超"}
+          ],
+          "cases": [{"when": {"query": {"mode": "solo", "level": "hard", "sv": true}}, "param": "scoreb", "allow": ["0", "200", "400", "600", "800", "1000", "1200", "1500", "2000", "over"]}]
+        },
+        {
+          "id": "hard_time", "metric": "ends",
+          "keys": [
+            {"key": "30", "label": "〜30秒"}, {"key": "60", "label": "〜1分"}, {"key": "90", "label": "〜1分30秒"}, {"key": "120", "label": "〜2分"},
+            {"key": "180", "label": "〜3分"}, {"key": "240", "label": "〜4分"}, {"key": "300", "label": "〜5分"}, {"key": "420", "label": "〜7分"},
+            {"key": "600", "label": "〜10分"}, {"key": "over", "label": "10分超"}
+          ],
+          "cases": [{"when": {"query": {"mode": "solo", "level": "hard", "sv": true}}, "param": "timeb", "allow": ["30", "60", "90", "120", "180", "240", "300", "420", "600", "over"]}]
+        },
+        {
+          "id": "duo_diff", "metric": "ends",
+          "keys": [
+            {"key": "0", "label": "同点"}, {"key": "1", "label": "1点差"}, {"key": "2", "label": "2点差"}, {"key": "3", "label": "3点差"},
+            {"key": "4", "label": "4点差"}, {"key": "5", "label": "5点差"}, {"key": "6", "label": "6点差"}, {"key": "7", "label": "7点差"},
+            {"key": "8", "label": "8点差"}
+          ],
+          "cases": [{"when": {"query": {"mode": "duo", "sv": true}}, "param": "diff", "allow": ["0", "1", "2", "3", "4", "5", "6", "7", "8"]}]
+        },
+        {
+          "id": "after_act", "metric": "afters",
+          "keys": [
+            {"key": "again", "label": "もう一度あそぶ"}, {"key": "setup", "label": "設定にもどる"}
+          ],
+          "cases": [{"when": {"query": {"sv": true}}, "param": "act", "allow": ["again", "setup"]}]
+        },
+        {
+          "id": "visit_ref",
+          "keys": [
+            {"key": "x", "label": "X (Twitter)"}, {"key": "search", "label": "検索"}, {"key": "direct", "label": "直接"}, {"key": "self", "label": "サイト内"},
+            {"key": "other", "label": "その他"}
+          ],
+          "cases": [{"when": {"paths": ["/track/visit"], "status": ["200", "304"], "query": {"sv": true, "d": "1"}}, "param": "ref", "allow": ["x", "search", "direct", "self", "other"]}]
         }
       ],
       "sections": [
@@ -146,6 +372,67 @@
               "type": "share", "breakdown": "solo_result", "title": "ひとり用のクリア率", "subtitle": "完了したゲームのうち全ペアをそろえた割合",
               "groups": [{ "label": "クリア", "keys": ["1"] }, { "label": "ターン切れ", "keys": ["0"] }]
             }
+          ]
+        },
+        {
+          "title": "曲の準備",
+          "charts": [
+            {"type": "bars", "breakdown": "ready_sec", "title": "準備時間の分布", "subtitle": "スタートを押してから盤面が出るまで"},
+            {"type": "bars", "breakdown": "ready_sec_sp", "title": "準備時間 (スマホ)", "subtitle": "dev=sp の準備時間"},
+            {"type": "bars", "breakdown": "ready_sec_pc", "title": "準備時間 (PC)", "subtitle": "dev=pc の準備時間"},
+            {"type": "share", "breakdown": "ready_res", "hideZero": true, "title": "準備の結果", "subtitle": "全曲をすぐ鳴らせる状態にできたか"}
+          ]
+        },
+        {
+          "title": "離脱",
+          "charts": [
+            {"type": "rates", "base": "starts", "title": "開始数に対する割合", "subtitle": "スタートを押したゲームがどこまで進んだか", "items": [{"metric": "readies", "label": "準備完了"}, {"metric": "ends", "label": "完了 (結果画面まで)"}, {"metric": "quits", "label": "途中終了"}], "note": "※ 画面を離れたあと戻って最後まで遊ぶと、途中終了と完了の両方に数えます"},
+            {"type": "share", "breakdown": "quit_at", "title": "やめた場面", "subtitle": "準備中 / ゲーム中"},
+            {"type": "share", "breakdown": "quit_how", "title": "やめ方", "subtitle": "やめるボタン / 画面を閉じた・離れた"}
+          ]
+        },
+        {
+          "title": "難易度の調整: やさしい (ひとり用)",
+          "charts": [
+            {"type": "share", "breakdown": "easy_result", "title": "クリア率", "subtitle": "完了したゲームのうち全ペアをそろえた割合", "groups": [{"label": "クリア", "keys": ["1"]}, {"label": "ターン切れ", "keys": ["0"]}]},
+            {"type": "bars", "breakdown": "easy_miss", "title": "お手つき回数", "subtitle": "1 ゲームで間違えた回数"},
+            {"type": "bars", "breakdown": "easy_left", "title": "残りターン", "subtitle": "上限 12 ターン。多いほど余裕がある"},
+            {"type": "bars", "breakdown": "easy_score", "title": "スコア", "subtitle": "スコアの区分ごとの件数"},
+            {"type": "bars", "breakdown": "easy_time", "title": "所要時間", "subtitle": "盤面が出てから結果画面まで"}
+          ]
+        },
+        {
+          "title": "難易度の調整: ふつう (ひとり用)",
+          "charts": [
+            {"type": "share", "breakdown": "normal_result", "title": "クリア率", "subtitle": "完了したゲームのうち全ペアをそろえた割合", "groups": [{"label": "クリア", "keys": ["1"]}, {"label": "ターン切れ", "keys": ["0"]}]},
+            {"type": "bars", "breakdown": "normal_miss", "title": "お手つき回数", "subtitle": "1 ゲームで間違えた回数"},
+            {"type": "bars", "breakdown": "normal_left", "title": "残りターン", "subtitle": "上限 18 ターン。多いほど余裕がある"},
+            {"type": "bars", "breakdown": "normal_score", "title": "スコア", "subtitle": "スコアの区分ごとの件数"},
+            {"type": "bars", "breakdown": "normal_time", "title": "所要時間", "subtitle": "盤面が出てから結果画面まで"}
+          ]
+        },
+        {
+          "title": "難易度の調整: むずかしい (ひとり用)",
+          "charts": [
+            {"type": "share", "breakdown": "hard_result", "title": "クリア率", "subtitle": "完了したゲームのうち全ペアをそろえた割合", "groups": [{"label": "クリア", "keys": ["1"]}, {"label": "ターン切れ", "keys": ["0"]}]},
+            {"type": "bars", "breakdown": "hard_miss", "title": "お手つき回数", "subtitle": "1 ゲームで間違えた回数"},
+            {"type": "bars", "breakdown": "hard_left", "title": "残りターン", "subtitle": "上限 24 ターン。多いほど余裕がある"},
+            {"type": "bars", "breakdown": "hard_score", "title": "スコア", "subtitle": "スコアの区分ごとの件数"},
+            {"type": "bars", "breakdown": "hard_time", "title": "所要時間", "subtitle": "盤面が出てから結果画面まで"}
+          ]
+        },
+        {
+          "title": "ふたり用と結果画面のあと",
+          "charts": [
+            {"type": "bars", "breakdown": "duo_diff", "title": "ふたり用の点差", "subtitle": "完了したゲームの点差"},
+            {"type": "share", "breakdown": "after_act", "title": "結果画面のあとの操作", "subtitle": "もう一度あそぶ / 設定にもどる"},
+            {"type": "rates", "base": "ends", "title": "完了数に対する割合", "subtitle": "結果画面まで進んだゲームのうち", "items": [{"metric": "shares", "label": "X への投稿ボタン"}, {"metric": "afters", "label": "結果画面のあとの操作"}]}
+          ]
+        },
+        {
+          "title": "流入元",
+          "charts": [
+            {"type": "bars", "breakdown": "visit_ref", "title": "どこから来たか", "subtitle": "その端末で今日はじめて開いたときの流入元 (アドレスは保存しない)"}
           ]
         }
       ]

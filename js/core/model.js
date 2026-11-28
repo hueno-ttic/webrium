@@ -158,6 +158,8 @@ function mergeDicts(dicts) {
 export function breakdownFor(stats, id, range) {
   const total = stats?.breakdowns?.[id] || {};
   if (!range) return { values: total, exact: true };
+  // あとから足した内訳で、まだ 1 件も集計されていない (全期間でも空)。「全期間の値で代用」には当たらない
+  if (!Object.values(total).some(Boolean)) return { values: {}, exact: true };
   const rows = filterDaily(stats, range);
   // 日次の行が 1 つも無い (まだアクセスが無い) のは「内訳が無い旧データ」ではないので、そのまま空を返す
   if ((stats.daily || []).length && !(stats.daily || []).some((d) => d.breakdowns?.[id])) return { values: total, exact: false };

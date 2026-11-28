@@ -202,16 +202,17 @@ export function chartBox(height = 300) {
  * 横棒リスト。行ごとに ラベル / バー / 値 / 割合 を出すので、それ自体が表の役割も持つ。
  * rows: [{label, value, slot?}]。slot 指定が無ければ単色 (系列 1)。
  */
-export function barList(rows, { limit = 10, format = fmtNum, slot = 1, total, emptyText = 'データがありません', expandable = true } = {}) {
+export function barList(rows, { limit = 10, format = fmtNum, slot = 1, total, scaleMax, emptyText = 'データがありません', expandable = true } = {}) {
   if (!rows.length) return h('p', { class: 'empty' }, emptyText);
   const sum = total ?? rows.reduce((a, r) => a + r.value, 0);
-  const max = Math.max(...rows.map((r) => r.value), 1);
+  // scaleMax: 棒の長さの基準 (100% にあたる値)。省略時はいちばん大きい行
+  const max = scaleMax ?? Math.max(...rows.map((r) => r.value), 1);
 
   const row = (r) =>
     h('li', { class: 'bl-row' },
       h('span', { class: 'bl-label', title: r.label }, r.label),
       h('span', { class: 'bl-track' },
-        h('span', { class: 'bl-fill', style: `width:${Math.max((r.value / max) * 100, r.value > 0 ? 0.8 : 0)}%;--c:${seriesVar(r.slot || slot)};background-color:var(--c)` })
+        h('span', { class: 'bl-fill', style: `width:${Math.min(Math.max((r.value / max) * 100, r.value > 0 ? 0.8 : 0), 100)}%;--c:${seriesVar(r.slot || slot)};background-color:var(--c)` })
       ),
       h('span', { class: 'bl-value' }, format(r.value)),
       h('span', { class: 'bl-pct' }, fmtPct(sum > 0 ? (r.value / sum) * 100 : 0))

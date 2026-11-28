@@ -54,7 +54,18 @@ function appHeader(ctx, app, rows) {
 }
 
 /** apps.json の sections[].charts[] を 1 枚のカードにする。 */
-function customChart(app, stats, range, def) {
+function customChart(app, stats, range, def, summary) {
+  // rates: 基準の指標 (base) に対する各指標の割合。例: 開始数に対する準備完了・完了・途中終了
+  if (def.type === 'rates') {
+    const name = (id) => app.metrics.find((m) => m.id === id)?.label || id;
+    const base = summary.metrics?.[def.base] || 0;
+    const rows = (def.items || []).map((it, i) => ({ label: it.label || name(it.metric), value: summary.metrics?.[it.metric] || 0, slot: i + 1 }));
+    const body = base > 0
+      ? [h('p', { class: 'card-sub' }, `${name(def.base)} ${fmtNum(base)} を 100% とした割合`), barList(rows, { limit: rows.length, expandable: false, total: base, scaleMax: base })]
+      : h('p', { class: 'empty' }, 'データがありません');
+    return card({ title: def.title, subtitle: def.subtitle, note: def.note || null }, body);
+  }
+
   const bd = app.breakdowns.find((b) => b.id === def.breakdown);
   if (!bd) return card({ title: def.title || def.breakdown }, h('p', { class: 'empty' }, `内訳 "${def.breakdown}" が定義されていません`));
   const { values, exact } = breakdownFor(stats, bd.id, range);
@@ -77,7 +88,9 @@ function customChart(app, stats, range, def) {
   }
 
   const rows = keys.map((k) => ({ label: k.label, value: values[k.key] || 0 }));
-  return card({ title: def.title, subtitle: def.subtitle, note }, barList(rows, { limit: rows.length, expandable: false }));
+  // 1 件も無いときは、0 の行を並べずに「データがありません」とだけ出す
+  const body = rows.some((r) => r.value > 0) ? barList(rows, { limit: rows.length, expandable: false }) : h('p', { class: 'empty' }, 'データがありません');
+  return card({ title: def.title, subtitle: def.subtitle, note }, body);
 }
 
 function pathsCard(rows, exact) {
@@ -227,7 +240,7 @@ export function renderApp(ctx, app) {
     app.sections.map((sec) => [
       h('h2', { class: 'section-title' }, sec.title),
       h('div', { class: sec.charts.length >= 3 ? 'grid-3' : sec.charts.length === 2 ? 'grid-2' : 'grid-1' },
-        sec.charts.map((def) => customChart(app, stats, range, def)))
+        sec.charts.map((def) => customChart(app, stats, range, def, summary)))
     ]),
     h('h2', { class: 'section-title' }, 'ランキング'),
     h('div', { class: 'grid-2' }, pathsCard(paths.rows, paths.exact), referrersCard(referrers.rows, referrers.exact)),

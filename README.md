@@ -66,10 +66,17 @@ python3 -m http.server 8377
   "charts": [
     { "type": "bars",  "breakdown": "result", "title": "結果の分布" },
     { "type": "share", "breakdown": "result", "title": "勝率",
-      "groups": [{ "label": "勝ち", "keys": ["win"] }, { "label": "負け", "keys": ["lose"] }] }
+      "groups": [{ "label": "勝ち", "keys": ["win"] }, { "label": "負け", "keys": ["lose"] }] },
+    // 内訳ではなく、指標どうしの割合 (base を 100% として items を並べる)
+    { "type": "rates", "base": "plays", "title": "プレイ数に対する割合",
+      "items": [{ "metric": "shares", "label": "結果を共有" }] }
   ]
 }]
 ```
+
+- `when.query` の値を `true` にすると「その項目が付いているログだけ」になります。あとから項目を足したとき、古いログが新しい内訳に紛れないようにする指定です。
+- `when` には `paths` や `status` も書けます。`metric` を省いた内訳は、指標に当たらないリクエスト (例: 訪問の合図) も数えられます。
+- あとから足した内訳は、ログが残っている月だけ数え直されます。確定済みの月には入りません。
 
 ## データの持ち方
 

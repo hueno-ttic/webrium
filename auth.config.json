@@ -1,0 +1,26 @@
+{
+  "appName": "Webrium",
+  "stackName": "webrium",
+  "domainName": "webrium.tt-ic.com",
+  "site": ["index.html", "css", "js"],
+  "private": ["apps.json", "data"],
+  "privateExclude": ["data/demo-*"],
+  "csp": [
+    "default-src 'self'",
+    "script-src 'self' https://cdn.jsdelivr.net https://sdk.amazonaws.com",
+    "style-src 'self' https://fonts.googleapis.com",
+    "style-src-attr 'unsafe-inline'",
+    "font-src https://fonts.gstatic.com",
+    "img-src 'self' data: blob:",
+    "connect-src 'self' https://*.amazonaws.com",
+    "frame-ancestors 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "object-src 'none'"
+  ],
+  "dev": {
+    "port": 8377,
+    "setupCode": "webrium-dev",
+    "private": ["apps.json", "apps.demo.json", "data"]
+  }
+}

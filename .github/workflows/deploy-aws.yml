@@ -1,0 +1,55 @@
+name: Deploy to AWS
+# main に画面・アプリ一覧の変更が push されたら、AWS に反映する
+# (S3 へアップロードし、CloudFront のキャッシュを無効化)。手動実行 (Run workflow) もできる。
+#
+# 上げるのは Webrium の中身だけ。認証の仕組み (別リポジトリ ttic_auth のスタック・Lambda・/auth/ の部品) は
+# ここからは更新しない。そちらを変えたときや、auth.config.json のドメイン・CSP を変えたときは、scripts/deploy-aws.sh を手で実行する。
+# 統計データ (data/) の毎時の更新は update-data.yml が自分で S3 に上げる
+# (GitHub Actions 自身の push では、ほかのワークフローが起動しないため)。
+#
+# リポジトリの Actions 変数を設定すると動き始める (未設定なら何もしない):
+#   AWS_DEPLOY_ROLE_ARN   ttic_auth の infra/aws/github-deploy-role.yaml の出力 DeployRoleArn
+#   AWS_SITE_BUCKET / AWS_DISTRIBUTION_ID   scripts/deploy-aws.sh が最後に表示する値 (バケット / ディストリビューション)
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - css/**
+      - js/**
+      - apps.json
+      - scripts/upload-aws.sh
+      - .github/workflows/deploy-aws.yml
+  workflow_dispatch:
+permissions:
+  id-token: write # AWS へ OIDC でサインインするため (長期のアクセスキーは使わない)
+  contents: read
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+env:
+  AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 設定の確認
+        if: env.AWS_DEPLOY_ROLE_ARN == ''
+        run: echo "::notice::Actions 変数 AWS_DEPLOY_ROLE_ARN が未設定のため、デプロイを飛ばします"
+      # 外部のアクションは、タグではなくコミットで固定する (タグは後から付け替えられる)
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: env.AWS_DEPLOY_ROLE_ARN != ''
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        if: env.AWS_DEPLOY_ROLE_ARN != ''
+        with:
+          role-to-assume: ${{ env.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: デプロイ
+        if: env.AWS_DEPLOY_ROLE_ARN != ''
+        env:
+          S3_BUCKET: ${{ vars.AWS_SITE_BUCKET }}
+          CF_DISTRIBUTION_ID: ${{ vars.AWS_DISTRIBUTION_ID }}
+        run: |
+          : "${S3_BUCKET:?Actions 変数 AWS_SITE_BUCKET が未設定です}"
+          : "${CF_DISTRIBUTION_ID:?Actions 変数 AWS_DISTRIBUTION_ID が未設定です}"
+          scripts/upload-aws.sh

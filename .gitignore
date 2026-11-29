@@ -1,3 +1,6 @@
 sample/logs/
 logs/
 .DS_Store
+.local/
+node_modules/
+.build/

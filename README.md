@@ -1,12 +1,20 @@
 # Webrium — アクセス解析ポータル
 
-自作 Web アプリのアクセス状況を、**アプリ別**と**横断**の両方で見るための静的サイトです。
-ビルド不要 (HTML + ES Modules + Chart.js) なので、GitHub Pages にそのまま置けます。
+自作 Web アプリのアクセス状況を、**アプリ別**と**横断**の両方で見るためのサイトです。
+**パスキーでログイン**して使います。ログインするまで、アプリ一覧も統計データもサーバーは返しません。
+
+画面はビルド不要 (HTML + ES Modules + Chart.js)。ログインとデータの配信は、別リポジトリの [ttic_auth](https://github.com/hueno-ttic/ttic_auth) (パスキー認証つきでサイトを公開する共通の仕組み) に任せています。このリポジトリにあるのは、その設定 ([auth.config.json](auth.config.json)) と呼び出しだけです。
 
 ```sh
-python3 -m http.server 8377
-# → http://localhost:8377
+# 初回だけ: ttic_auth を隣に置く (場所を変えるなら環境変数 TTIC_AUTH_DIR)
+git clone git@github.com:hueno-ttic/ttic_auth.git ../ttic_auth
+(cd ../ttic_auth/backend && npm ci)
+
+node scripts/dev-server.mjs
+# → http://localhost:8377  (最初のパスキー登録に使うセットアップコードは、起動時に表示される手元用の値)
 ```
+
+公開先は https://webrium.tt-ic.com/ (AWS)。手順は「[AWS での公開](#aws-での公開)」にあります。
 
 ## 画面
 
@@ -15,9 +23,98 @@ python3 -m http.server 8377
 | 横断ビュー | `#/` | 合計 KPI、アプリカード (PV と傾向線)、アプリ別の推移比較 (PV / UU / リクエスト / 転送量、折れ線 or 積み上げ)、シェア、時間帯別、比較表 (並べ替え可)、デバイス構成、流入元の合算 |
 | アプリ別 | `#/app/<id>` | KPI (前期間比つき)、アクセス推移 (日次 / 時間単位)、配信状況の推移、時間帯別、地域、ステータス、デバイス、OS / ブラウザ、アプリ固有チャート、パス / 参照元ランキング、日次データ表、CSV 出力 |
 | アプリを追加 | `#/add` | 追加手順とテンプレート |
+| パスキー | `#/passkeys` | 登録済みパスキーの一覧・追加・削除 |
 
 表示期間 (全期間 / 7日 / 30日 / 90日 / 1年 / カスタム、既定は 30日) と「ボット/スキャンを除外」は全画面共通です。
 開いたときに読むのは月次の一覧と直近 2〜3 か月分だけで、過去の月は表示期間に入ったときに初めて読みます。
+
+## ログイン (パスキー)
+
+利用者は持ち主 1 人の想定です。パスワードは無く、端末のパスキー (指紋・顔・端末のロック解除) だけで入ります。
+
+- **最初の 1 個**: デプロイ時に 1 回だけ表示される「セットアップコード」を入れて登録します。1 個でも登録されると、このコードは使えなくなります。
+- **2 個目以降**: ログインした状態で「パスキー」画面から追加します。端末をなくしたときに備えて 2 個以上の登録をおすすめします (iCloud キーチェーンなどで同期していれば、1 個で複数の端末から使えます)。
+- **全部なくしたとき**: AWS コンソールで DynamoDB のテーブル (スタックの出力 `TableName`) から `pk = cred` の項目を消し、`NEW_SETUP_CODE=1 scripts/deploy-aws.sh` でセットアップコードを作り直します。
+- ログインは 30 日間有効です。「ログアウト」で、その端末のログインを取り消します。
+
+しくみ:
+
+- パスキーの RP ID は `webrium.tt-ic.com`、使えるのは `https://webrium.tt-ic.com` で開いた画面からだけです。Webrium 専用のサブドメインに閉じているので、`tt-ic.com` やほかのサブドメインのサイトには影響しません (そちらからこのパスキーを使うことも、ログイン中の Cookie が送られることもありません)。
+- サーバーが持つのはパスキーの**公開鍵**と、ログイン中を表すランダムな値の**ハッシュ**だけです。秘密鍵は端末から出ません。セットアップコードもハッシュしか保存しません。
+- ログイン中の印は、JavaScript から読めない Cookie (`HttpOnly` / `Secure` / `SameSite=Strict`) で持ちます。
+- 守っているのは `/private/` 以下 (`apps.json` と `data/` の中身) です。画面の HTML / CSS / JS は誰でも取得できます (中身はこのリポジトリと同じ)。
+- 注意: **このリポジトリが公開のあいだは、`data/` の統計は GitHub 上でも読めます**。統計そのものを非公開にするには、リポジトリを非公開にし、GitHub Pages を止めてください。
+
+検証の処理とそのテストは ttic_auth にあります (`backend/app.mjs`。ソフトウェアで作った疑似パスキーで、登録からログインまでを通します)。
+
+## AWS での公開
+
+公開先: https://webrium.tt-ic.com/
+
+```
+ブラウザ ── CloudFront ─┬─ /            → S3 site/     画面のファイル
+                        └─ /api/*  /private/*
+                                        → Lambda ─┬─ DynamoDB  パスキー・セッション
+                                                  └─ S3 private/  アプリ一覧と統計データ (ログイン済みのときだけ返す)
+```
+
+構成 (CloudFormation テンプレート) と手順 (デプロイスクリプト) は ttic_auth にあります。[scripts/deploy-aws.sh](scripts/deploy-aws.sh) はそれを呼ぶだけで、何を公開するかは [auth.config.json](auth.config.json) に書いてあります。
+
+| auth.config.json | 内容 |
+|---|---|
+| `appName` / `stackName` / `domainName` | パスキーの確認画面に出る名前 / スタック名 / 公開するドメイン |
+| `site` | 誰でも取得できる画面のファイル |
+| `private` / `privateExclude` | ログイン後にだけ読めるファイル (画面からは `/private/...` で読む) と、そこから外すもの |
+| `csp` | 画面に掛ける Content-Security-Policy (外部の読み込み先を増やすときはここに足す) |
+| `dev` | 手元のサーバーだけの設定 (デモ用の `apps.demo.json` も読めるようにしている) |
+
+```sh
+# AWS CLI v2 と認証情報がある環境で (AWS CloudShell ならそのまま使える)。ttic_auth を隣に clone しておく
+scripts/deploy-aws.sh
+```
+
+スクリプトは「テスト → CloudFormation スタックの作成/更新 → Lambda のコードをアップロード → 画面とデータを S3 へ → CloudFront のキャッシュ無効化」を行います。
+
+初回の流れ:
+
+1. 実行中に、証明書の検証用 CNAME が表示されます。`tt-ic.com` を管理している Cloudflare に追加すると (プロキシ OFF / DNS only)、数分で先へ進みます。証明書の自動更新に使うので消さないでください。
+2. 完了時に表示される `xxxx.cloudfront.net` へ向けて、Cloudflare に `webrium` (= `webrium.tt-ic.com`) の CNAME を追加します (プロキシ OFF / DNS only)。`tt-ic.com` そのもののレコードには触りません。
+3. 最後に表示される**セットアップコード**を控え、https://webrium.tt-ic.com/ を開いて最初のパスキーを登録します。コードの表示はこの 1 回だけです。
+
+RP ID (`webrium.tt-ic.com`) は、あとから変えると登録済みのパスキーがすべて使えなくなります。
+
+### 別のツールにも同じ認証をかける
+
+認証の仕組みは Webrium に依らないので、ほかのツールでも使えます。手順は [ttic_auth の README](https://github.com/hueno-ttic/ttic_auth#readme) にあります。ツールごとにスタックを 1 つ作る形で、パスキー・ログイン・保存先は互いに別々です。
+
+### 日々の更新 (GitHub Actions)
+
+Webrium と認証 (ttic_auth) は別のものとして扱います。自動で更新するのは Webrium の中身だけです。
+
+| 何を | どうやって |
+|---|---|
+| 画面のファイル・`apps.json` | `main` に push すると、[deploy-aws.yml](.github/workflows/deploy-aws.yml) が S3 に上げる |
+| 統計データ (`data/`) | 毎時、[update-data.yml](.github/workflows/update-data.yml) が集計のあとに S3 に上げる |
+| 認証の仕組み (スタック・Lambda・`/auth/` の部品)、ドメイン、CSP | 自動では更新しない。変えたときに `scripts/deploy-aws.sh` を手で実行する |
+
+どちらのワークフローも [scripts/upload-aws.sh](scripts/upload-aws.sh) を使い、ttic_auth は必要としません。
+
+初回のデプロイのあと、アップロード用のロールを作ります (`CreateOidcProvider` は、このアカウントに GitHub の OIDC プロバイダーが無いときだけ `true`)。
+
+```sh
+aws cloudformation deploy --region us-east-1 --stack-name webrium-deploy-role --template-file ../ttic_auth/infra/aws/github-deploy-role.yaml --capabilities CAPABILITY_IAM --parameter-overrides GitHubRepository=hueno-ttic@11767092/webrium@1475327855 SiteBucketName=<BucketName> DistributionId=<DistributionId>
+```
+
+出力の `DeployRoleArn` と、デプロイの最後に表示される値を、リポジトリの Actions 変数に設定します (未設定のあいだ、ワークフローは何もしません)。
+
+| Actions 変数 | 値 |
+|---|---|
+| `AWS_DEPLOY_ROLE_ARN` | 上のスタックの出力 `DeployRoleArn` |
+| `AWS_SITE_BUCKET` / `AWS_DISTRIBUTION_ID` | サイトのスタックの出力 `BucketName` / `DistributionId` |
+
+認証は OIDC で、長期のアクセスキーは使いません。ロールに許可しているのは、対象バケットへのアップロードとキャッシュ無効化だけで、`main` ブランチからの実行に限っています。認証のコード (Lambda) や設定は、このロールでは変えられません。
+
+費用: 固定費のかかるもの (Route 53・WAF・常時起動のサーバー) は使いません。Lambda・DynamoDB・S3・CloudFront はどれも使った分だけで、個人で見る規模なら無料枠に収まる見込みです。証明書 (ACM) は無料です。
 
 ## アプリを追加する
 
@@ -157,6 +254,7 @@ node scripts/import-legacy.mjs magimira-wordle   # 取り込み元は apps.json 
 node scripts/make-demo.mjs          # DEMO_DAYS=3650 で 10 年分も作れます
 node scripts/aggregate.mjs demo-quiz sample/logs/demo-quiz --registry apps.demo.json
 node scripts/aggregate.mjs demo-gallery sample/logs/demo-gallery --registry apps.demo.json
+node scripts/dev-server.mjs
 # → http://localhost:8377/?registry=apps.demo.json
 ```
 
@@ -167,11 +265,16 @@ node scripts/aggregate.mjs demo-gallery sample/logs/demo-gallery --registry apps
 
 ```
 index.html / css/style.css
+auth.config.json         公開と認証の設定 (ドメイン、公開するファイル、ログイン後に読めるファイル、CSP)
+scripts/dev-server.mjs   手元用サーバー (ttic_auth のものを呼ぶ)
+scripts/deploy-aws.sh    AWS への公開 (初回と、認証や構成を変えたとき。ttic_auth のものを呼ぶ)
+scripts/upload-aws.sh    画面と統計データだけを S3 に上げる (日々の更新。GitHub Actions が使う)
+(認証のサーバー側・ブラウザ側の部品 /auth/auth.js・CloudFormation テンプレートは、別リポジトリ ttic_auth)
 apps.json                アプリ定義 (ここに追加する)
 data/<id>/               統計データ (index.json + 月別ファイル)
 js/core/aggregate.js     ログ集計 (ブラウザ / Node 共通)
 js/core/model.js         正規化・期間での再集計
-js/views/                overview (横断) / app (アプリ別) / add
+js/views/                overview (横断) / app (アプリ別) / add / login / passkeys
 js/ui/                   チャート部品・DOM ヘルパー
 js/ingest.js             ブラウザ内のログ取込・S3 同期
 scripts/aggregate.mjs    集計 CLI (CloudFront ログ -> 統計)

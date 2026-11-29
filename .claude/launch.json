@@ -3,11 +3,9 @@
   "configurations": [
     {
       "name": "webrium",
-      "runtimeExecutable": "python3",
+      "runtimeExecutable": "node",
       "runtimeArgs": [
-        "-m",
-        "http.server",
-        "8377"
+        "scripts/dev-server.mjs"
       ],
       "port": 8377
     }

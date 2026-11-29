@@ -5,6 +5,9 @@
 #   2. ボカロP神経衰弱: CloudFront のアクセスログ (IP を記録しない設定) を S3 から読んで集計する。
 #      リポジトリの Actions 変数 VCM_LOGS_ROLE_ARN / VCM_LOGS_BUCKET を設定すると動き始める (未設定なら飛ばす)。
 #      値は vocaloidp_card_match の infra/aws/access-logs.yaml の出力。認証は OIDC で、長期のアクセスキーは使わない。
+#   3. 更新した統計データを、公開サイト (AWS) の S3 に上げる。ログイン後にだけ読める場所 (private/) に置く。
+#      Actions 変数 AWS_DEPLOY_ROLE_ARN / AWS_SITE_BUCKET を設定すると動き始める (未設定なら飛ばす)。
+#      値は deploy-aws.yml と同じ。
 name: Update data
 
 #
@@ -35,6 +38,8 @@ permissions:
 env:
   VCM_LOGS_ROLE_ARN: ${{ vars.VCM_LOGS_ROLE_ARN }}
   VCM_LOGS_BUCKET: ${{ vars.VCM_LOGS_BUCKET }}
+  AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+  AWS_SITE_BUCKET: ${{ vars.AWS_SITE_BUCKET }}
 
 jobs:
   update:
@@ -92,6 +97,17 @@ jobs:
             git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "data: 統計データを更新"
             git push
           fi
+
+      # 変更が無くても毎回そろえる (差分だけ送るので、変更なしなら一覧の取得だけで終わる)
+      - name: 公開サイト - AWS にサインイン
+        if: env.AWS_DEPLOY_ROLE_ARN != '' && env.AWS_SITE_BUCKET != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: 公開サイト - 統計データをアップロード
+        if: env.AWS_DEPLOY_ROLE_ARN != '' && env.AWS_SITE_BUCKET != ''
+        run: DATA_ONLY=1 S3_BUCKET="$AWS_SITE_BUCKET" scripts/upload-aws.sh
 
       # schedule で走ったとき: 連鎖 (手動起動の実行) が 1 つも動いていなければ、始め直す
       - name: 連鎖が切れていたら始め直す

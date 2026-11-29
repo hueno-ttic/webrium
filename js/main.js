@@ -1,5 +1,6 @@
-// Webrium - 起動・ルーティング・共通フィルタ・データ読込
-// ルート: #/ (横断ビュー) / #/app/<id> (アプリ別) / #/add (アプリの追加方法)
+// Webrium - 起動・ログイン確認・ルーティング・共通フィルタ・データ読込
+// ルート: #/ (横断ビュー) / #/app/<id> (アプリ別) / #/add (アプリの追加方法) / #/passkeys (パスキーの管理)
+// 未ログインのあいだはログイン画面だけを出す。アプリ一覧と統計データは、ログイン後にしかサーバーが返さない。
 
 import { normalizeApp } from './core/aggregate.js';
 import {
@@ -11,6 +12,9 @@ import { destroyCharts, seriesVar } from './ui/charts.js';
 import { renderOverview } from './views/overview.js';
 import { renderApp } from './views/app.js';
 import { renderAdd } from './views/add.js';
+import { renderLogin } from './views/login.js';
+import { renderPasskeys, resetPasskeys } from './views/passkeys.js';
+import * as auth from '/auth/auth.js'; // 認証のブラウザ側の部品 (ttic_auth が /auth/ に配る)
 import { createIngest } from './ingest.js';
 
 const store = {
@@ -32,6 +36,8 @@ const statsMemo = new Map(); // 1 回の描画の間だけ有効
 const $nav = document.getElementById('nav');
 const $filters = document.getElementById('filters');
 const $view = document.getElementById('view');
+const $shell = document.getElementById('shell');
+const $gate = document.getElementById('gate');
 
 // --- テーマ ---
 function applyTheme(theme) {
@@ -44,14 +50,19 @@ function currentTheme() {
 applyTheme(store.get('webrium_theme', null));
 
 // --- データ読込 ---
+// アプリ一覧と統計データは、ログイン済みのときだけ読める /private/ 以下にある
+const PRIVATE = 'private/';
+const privateUrl = (path) => (/^([a-z]+:)?\/\//i.test(path) ? path : PRIVATE + path.replace(/^\/+/, ''));
+
 function registryUrl() {
   // ?registry=apps.demo.json のように、同じフォルダ内の別レジストリを指定できる
   const name = new URLSearchParams(location.search).get('registry');
-  return name && /^[\w.-]+\.json$/.test(name) ? name : 'apps.json';
+  return privateUrl(name && /^[\w.-]+\.json$/.test(name) ? name : 'apps.json');
 }
 
 async function fetchJson(url) {
   const res = await fetch(url, { cache: 'no-cache' });
+  if (res.status === 401) requireLogin(); // セッション切れ。ログイン画面へ戻す
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
@@ -62,10 +73,11 @@ async function loadApp(app) {
     return;
   }
   try {
-    const json = await fetchJson(app.data.url);
+    const url = privateUrl(app.data.url);
+    const json = await fetchJson(url);
     if (json.schema === 3) {
       // 長期保存ストア: index (月次) だけ先に読み、月別ファイルは必要になったら読む
-      app.store = { index: json, base: app.data.url.replace(/[^/]*$/, ''), docs: new Map() };
+      app.store = { index: json, base: url.replace(/[^/]*$/, ''), docs: new Map() };
       app.dataset = null;
     } else {
       app.dataset = normalizeDataset(json, app);
@@ -78,10 +90,51 @@ async function loadApp(app) {
   }
 }
 
+// --- ログイン ---
+let gated = false;
+
+/** ログイン画面を出す。session を渡さなければサーバーに状態を聞く。 */
+async function showGate(session, error) {
+  gated = true;
+  $shell.hidden = true;
+  $gate.hidden = false;
+  destroyCharts();
+  $view.replaceChildren();
+  if (session === undefined) {
+    try {
+      session = await auth.getSession();
+    } catch (err) {
+      session = null;
+      error = err.message;
+    }
+    if (session?.authenticated) return boot();
+  }
+  $gate.replaceChildren(renderLogin({ title: registry.title || 'Webrium', session, error, onDone: boot }));
+  $gate.querySelector('input, button')?.focus();
+}
+
+function requireLogin() {
+  if (!gated) showGate();
+}
+
 async function boot() {
+  let session;
+  try {
+    session = await auth.getSession();
+  } catch (err) {
+    return showGate(null, err.message);
+  }
+  if (!session.authenticated) return showGate(session);
+  gated = false;
+  $gate.hidden = true;
+  $gate.replaceChildren();
+  $shell.hidden = false;
+  resetPasskeys();
+
   try {
     registry = await fetchJson(registryUrl());
   } catch (err) {
+    if (gated) return;
     $view.replaceChildren(h('div', { class: 'card empty-state' }, h('h3', null, 'アプリ一覧 (apps.json) を読み込めませんでした'), h('p', null, err.message)));
     return;
   }
@@ -109,6 +162,7 @@ function route() {
     if (app) return { name: 'app', app };
   }
   if (head === 'add') return { name: 'add' };
+  if (head === 'passkeys') return { name: 'passkeys' };
   return { name: 'overview' };
 }
 
@@ -215,6 +269,7 @@ const ctx = {
   },
   setUi(key, value) { state.ui[key] = value; render(); },
   navigate(hash) { location.hash = hash; },
+  requireLogin,
   ingest
 };
 
@@ -242,6 +297,14 @@ function renderNav(r) {
         }, h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, '↻'), '今すぐ更新', h('span', { class: 'nav-state', 'aria-hidden': 'true' }, '↗'))
         : null,
       link('#/add', r.name === 'add', h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, '＋'), 'アプリを追加'),
+      link('#/passkeys', r.name === 'passkeys', h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, '⚿'), 'パスキー'),
+      h('button', {
+        type: 'button', class: 'nav-link',
+        onclick: async () => {
+          try { await auth.logout(); } catch { /* 失敗しても下で状態を確かめ直す */ }
+          showGate();
+        }
+      }, h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, '⏻'), 'ログアウト'),
       h('button', {
         type: 'button', class: 'nav-link',
         onclick: () => { const next = currentTheme() === 'dark' ? 'light' : 'dark'; store.set('webrium_theme', next); applyTheme(next); render(); }
@@ -250,7 +313,7 @@ function renderNav(r) {
 }
 
 function renderFilters(r) {
-  if (r.name === 'add') {
+  if (isPlain(r)) {
     $filters.replaceChildren();
     $filters.hidden = true;
     return;
@@ -303,11 +366,15 @@ function renderFilters(r) {
   ].filter(Boolean));
 }
 
+// 統計データを使わない画面 (期間のフィルタも月別ファイルの読込も要らない)
+const isPlain = (r) => r.name === 'add' || r.name === 'passkeys';
+
 function render() {
+  if (gated) return;
   const r = route();
   statsMemo.clear();
   scope = computeScope(r);
-  const pending = r.name !== 'add' && ensureMonths(r);
+  const pending = !isPlain(r) && ensureMonths(r);
   const moved = render.lastRoute !== location.hash;
 
   renderNav(r);
@@ -321,7 +388,7 @@ function render() {
   destroyCharts();
   let view;
   if (pending) view = h('div', { class: 'page' }, h('p', { class: 'empty' }, 'データを読み込み中…'));
-  else view = r.name === 'app' ? renderApp(ctx, r.app) : r.name === 'add' ? renderAdd(ctx) : renderOverview(ctx);
+  else view = r.name === 'app' ? renderApp(ctx, r.app) : r.name === 'add' ? renderAdd(ctx) : r.name === 'passkeys' ? renderPasskeys(ctx) : renderOverview(ctx);
   $view.replaceChildren(view); // 同期で差し込む (各ビューは直後の microtask でチャートを描く)
   $view.classList.toggle('enter', moved && !pending); // 画面を移ったときだけ入場アニメーション
   window.scrollTo(0, moved ? 0 : scroll);

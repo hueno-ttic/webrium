@@ -375,6 +375,13 @@
       ],
       "sections": [
         {
+          "title": "来てから投稿まで",
+          "charts": [
+            {"type": "funnel", "title": "どこまで進んだか", "subtitle": "右の % は 1 つ前の段からの移行率", "steps": [{"metric": "pvs", "label": "ページを開いた"}, {"metric": "starts", "label": "ゲーム開始"}, {"metric": "ends", "label": "最後まで遊んだ"}, {"breakdown": "after_act", "key": "again", "label": "もう一度遊んだ"}, {"metric": "shares", "label": "X に投稿した"}]},
+            {"type": "people", "wide": true, "title": "100 人に置き換えると", "subtitle": "ページを開いた回数を 100 人としたとき", "steps": [{"metric": "pvs", "label": "ページを開いた"}, {"metric": "starts", "label": "ゲーム開始"}, {"metric": "ends", "label": "最後まで遊んだ"}, {"breakdown": "after_act", "key": "again", "label": "もう一度遊んだ"}, {"metric": "shares", "label": "X に投稿した"}]}
+          ]
+        },
+        {
           "title": "ゲームの遊ばれ方",
           "charts": [
             { "type": "share", "breakdown": "mode", "title": "モード", "subtitle": "ゲーム開始時のモード" },
@@ -389,9 +396,8 @@
           "title": "曲の準備",
           "charts": [
             {"type": "bars", "breakdown": "ready_sec", "title": "準備時間の分布", "subtitle": "スタートを押してから盤面が出るまで"},
-            {"type": "bars", "breakdown": "ready_sec_sp", "title": "準備時間 (スマホ)", "subtitle": "dev=sp の準備時間"},
-            {"type": "bars", "breakdown": "ready_sec_pc", "title": "準備時間 (PC)", "subtitle": "dev=pc の準備時間"},
-            {"type": "share", "breakdown": "ready_res", "hideZero": true, "title": "準備の結果", "subtitle": "全曲をすぐ鳴らせる状態にできたか"}
+            {"type": "share", "breakdown": "ready_res", "hideZero": true, "title": "準備の結果", "subtitle": "全曲をすぐ鳴らせる状態にできたか"},
+            {"type": "butterfly", "wide": true, "title": "準備時間 (スマホ / PC)", "subtitle": "件数の差が大きいので、それぞれの合計を 100% とした割合", "left": {"breakdown": "ready_sec_sp", "label": "スマホ", "slot": 1}, "right": {"breakdown": "ready_sec_pc", "label": "PC", "slot": 2}}
           ]
         },
         {
@@ -400,6 +406,14 @@
             {"type": "rates", "base": {"breakdown": "starts_v2", "key": "1", "label": "開始数"}, "title": "開始数に対する割合", "subtitle": "スタートを押したゲームがどこまで進んだか", "items": [{"metric": "readies", "label": "準備完了"}, {"breakdown": "ends_v2", "key": "1", "label": "完了 (結果画面まで)"}, {"metric": "quits", "label": "途中終了"}], "note": "※ 準備・離脱を記録し始めた 2026-11-29 以降の開始数が分母です。画面を離れたあと戻って最後まで遊ぶと、途中終了と完了の両方に数えます"},
             {"type": "share", "breakdown": "quit_at", "title": "やめた場面", "subtitle": "準備中 / ゲーム中"},
             {"type": "share", "breakdown": "quit_how", "title": "やめ方", "subtitle": "やめるボタン / 画面を閉じた・離れた"}
+          ]
+        },
+        {
+          "title": "難易度のくらべ (ひとり用)",
+          "charts": [
+            {"type": "gauges", "title": "クリア率", "subtitle": "完了したゲームのうち全ペアをそろえた割合 · 下の山はスコアの分布", "items": [{"label": "やさしい", "breakdown": "easy_result", "win": "1", "dist": "easy_score", "slot": 3}, {"label": "ふつう", "breakdown": "normal_result", "win": "1", "dist": "normal_score", "slot": 4}, {"label": "むずかしい", "breakdown": "hard_result", "win": "1", "dist": "hard_score", "slot": 2}]},
+            {"type": "radar", "title": "難易度ごとの性格", "subtitle": "軸ごとに 3 つの難易度の最大を外周にそろえたもの", "series": [{"label": "やさしい", "p": "easy", "slot": 3}, {"label": "ふつう", "p": "normal", "slot": 4}, {"label": "むずかしい", "p": "hard", "slot": 2}], "axes": [{"label": "クリア率", "kind": "rate", "breakdown": "{p}_result", "key": "1"}, {"label": "スコア", "kind": "mean", "breakdown": "{p}_score", "unit": "点"}, {"label": "プレイ時間", "kind": "mean", "breakdown": "{p}_time", "unit": "秒"}, {"label": "ミスの少なさ", "kind": "inverse-mean", "breakdown": "{p}_miss"}, {"label": "挑戦数", "kind": "total", "breakdown": "{p}_result"}], "note": "※ 平均は区分の上限値から求めた目安です"},
+            {"type": "ranges", "wide": true, "title": "1 ゲームにかかる時間", "subtitle": "太い帯が真ん中の半分 (25〜75%)、点が中央値、細い線が 10〜90%", "unit": "秒", "items": [{"label": "やさしい", "breakdown": "easy_time", "slot": 3}, {"label": "ふつう", "breakdown": "normal_time", "slot": 4}, {"label": "むずかしい", "breakdown": "hard_time", "slot": 2}], "note": "※ 区分ごとの件数から求めた目安です"}
           ]
         },
         {
@@ -443,7 +457,7 @@
         {
           "title": "流入元",
           "charts": [
-            {"type": "bars", "breakdown": "visit_ref", "title": "どこから来たか", "subtitle": "その端末で今日はじめて開いたときの流入元 (アドレスは保存しない)"}
+            {"type": "flow", "breakdown": "visit_ref", "title": "どこから来たか", "subtitle": "その端末で今日はじめて開いたときの流入元 (アドレスは保存しない) · 粒の数が件数に比例", "target": "ゲーム"}
           ]
         }
       ]

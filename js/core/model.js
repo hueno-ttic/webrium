@@ -190,6 +190,18 @@ export function hourOfDayFor(stats, range) {
 }
 
 /** 日次行を CSV にする。 */
+/** 曜日 (月=0〜日=6) × 時刻 (0〜23) ごとのリクエスト数。時間単位のデータが無ければ全部 0。 */
+export function weekdayHourFor(stats, range) {
+  const m = Array.from({ length: 7 }, () => Array(24).fill(0));
+  for (const r of filterHourly(stats, range)) {
+    const t = r.time || '';
+    const hour = parseInt(t.slice(11, 13), 10);
+    const day = new Date(`${t.slice(0, 10)}T00:00:00Z`).getUTCDay();
+    if (hour >= 0 && hour < 24 && !Number.isNaN(day)) m[(day + 6) % 7][hour] += r.requests || 0;
+  }
+  return m;
+}
+
 export function dailyToCsv(rows, app) {
   const head = ['date', ...app.metrics.map((m) => m.id), 'uus', 'requests', 'bytes', 'avg_latency_ms', 'cache_hit_rate'];
   const lines = rows.map((d) =>

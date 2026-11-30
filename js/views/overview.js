@@ -4,6 +4,7 @@ import { pvMetricOf } from '../core/aggregate.js';
 import { filterDaily, summaryFor, previousSummaryFor, dimFor, hourOfDayFor, shiftDate, monthsBetween } from '../core/model.js';
 import { h, card, segmented, fmtNum, fmtBytes, fmtPct, fmtMs, fmtDateTime, deltaPct, deltaBadge } from '../ui/dom.js';
 import { lineChart, barChart, chartBox, barList, shareBar, sparkline, seriesVar, kpiTile } from '../ui/charts.js';
+import { flapBoard } from '../ui/viz.js';
 
 // アプリ間で共通に比較できる指標
 const COMPARE = [
@@ -27,6 +28,12 @@ function foldSeries(series) {
   const rest = series.filter((s) => s.folded);
   if (!rest.length) return keep;
   return [...keep, { label: `その他 (${rest.length}件)`, slot: 8, data: rest[0].data.map((_, i) => rest.reduce((a, s) => a + (s.data[i] || 0), 0)) }];
+}
+
+/** 掲示板の見出し用。全アプリで PV の名前がそろっていればその名前、違えば「ページビュー」。 */
+function pvLabel(rows) {
+  const names = new Set(rows.map((r) => pvMetricOf(r.app).short || 'PV'));
+  return names.size === 1 ? [...names][0] : 'ページビュー';
 }
 
 function appCard(ctx, row) {
@@ -161,10 +168,10 @@ export function renderOverview(ctx) {
     return [...acc.values()];
   };
   const kpis = h('div', { class: 'kpi-grid' },
-    kpiTile({ label: '合計PV', value: fmtNum(total(pvSum)), hint: '全アプリのページビュー', delta: totalDelta(pvSum), spark: sumByDate(COMPARE[0].day) }),
-    kpiTile({ label: '合計UU', value: fmtNum(total((s) => s.uus)), hint: 'アプリ間の重複は除いていません', delta: totalDelta((s) => s.uus), spark: sumByDate((d) => d.uus) }),
-    kpiTile({ label: '合計リクエスト数', value: fmtNum(total((s) => s.requests)), hint: '全リクエスト', delta: totalDelta((s) => s.requests), spark: sumByDate((d) => d.requests) }),
-    kpiTile({ label: '合計転送量', value: fmtBytes(total((s) => s.bytes)), hint: 'CloudFront配信サイズ', delta: totalDelta((s) => s.bytes), spark: sumByDate((d) => d.bytes) })
+    kpiTile({ label: '合計PV', num: total(pvSum), hint: '全アプリのページビュー', delta: totalDelta(pvSum), spark: sumByDate(COMPARE[0].day) }),
+    kpiTile({ label: '合計UU', num: total((s) => s.uus), hint: 'アプリ間の重複は除いていません', delta: totalDelta((s) => s.uus), spark: sumByDate((d) => d.uus) }),
+    kpiTile({ label: '合計リクエスト数', num: total((s) => s.requests), hint: '全リクエスト', delta: totalDelta((s) => s.requests), spark: sumByDate((d) => d.requests) }),
+    kpiTile({ label: '合計転送量', num: total((s) => s.bytes), format: fmtBytes, hint: 'CloudFront配信サイズ', delta: totalDelta((s) => s.bytes), spark: sumByDate((d) => d.bytes) })
   );
   const cmp = chartBox(340);
   const cmpCard = card({
@@ -200,6 +207,11 @@ export function renderOverview(ctx) {
     head,
     monthly ? h('p', { class: 'banner' }, '表示期間が400日を超えるため、月単位で集計しています。日次で見るには表示期間を絞ってください。') : null,
     kpis,
+    card({ title: 'アプリ別 PV', subtitle: `表示期間の${pvLabel(loaded)} · 数字を押すとアプリの画面へ`, cls: 'flap-card' },
+      flapBoard([...loaded].sort((a, b) => pvSum(b.summary, b.app) - pvSum(a.summary, a.app)).map((r) => ({
+        label: r.app.name, value: pvSum(r.summary, r.app), slot: r.app.slot, href: `#/app/${r.app.id}`,
+        sub: `UU ${fmtNum(r.summary.uus)}`
+      })), { key: `board|${range?.from}|${range?.to}|${loaded.map((r) => pvSum(r.summary, r.app)).join(',')}` })),
     h('h2', { class: 'section-title' }, 'アプリ'),
     h('div', { class: 'app-grid' }, rows.map((r) => appCard(ctx, r))),
     h('h2', { class: 'section-title' }, '比較'),

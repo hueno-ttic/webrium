@@ -75,6 +75,20 @@ python3 -m http.server 8377
 }]
 ```
 
+ほかに、次の種類も書けます (ボカロP神経衰弱の定義が実例です)。`"wide": true` を付けたチャートはセクションの 1 行を占めます。
+
+| type | 描くもの | 主な項目 |
+|---|---|---|
+| `funnel` | 段ごとに細くなる帯と、前の段からの移行率 | `steps`: `rates` の `items` と同じ書き方 (先頭が 100%) |
+| `people` | 先頭の段を 100 人としたピクトグラム | `steps` (同上) |
+| `gauges` | クリア率などの円弧メーター。下に分布の小さな山 | `items`: `{ label, breakdown, win: "1", dist: "分布の内訳", slot }` |
+| `butterfly` | 同じ区分の 2 つの内訳を、それぞれの割合で左右に | `left` / `right`: `{ breakdown, label, slot }` |
+| `radar` | 系列ごとの性格を五角形などで比べる | `series`: `{ label, p, slot }`、`axes`: `{ label, kind, breakdown }` (`{p}` を系列の `p` に置き換え。`kind` は `rate` / `mean` / `inverse-mean` / `total`) |
+| `ranges` | 度数分布から 10/25/50/75/90% の位置を帯で | `items`: `{ label, breakdown, slot }`、`unit` (`"秒"` なら分秒で表示) |
+| `flow` | 内訳の値を流入元として粒子で流し込む | `breakdown`、`target` (流れ込む先の名前) |
+
+- `ranges` と `radar` の平均は、区分のキーを「その区分の上限」とみなして求めた目安です (`"60"` = 〜60、数字でない `"over"` などは最後の区分の外側)。
+
 - `when.query` の値を `true` にすると「その項目が付いているログだけ」になります。あとから項目を足したとき、古いログが新しい内訳に紛れないようにする指定です。
 - `when` には `paths` や `status` も書けます。`metric` を省いた内訳は、指標に当たらないリクエスト (例: 訪問の合図) も数えられます。
 - あとから足した内訳は、ログが残っている月だけ数え直されます。確定済みの月には入りません。

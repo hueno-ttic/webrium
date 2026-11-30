@@ -3,6 +3,7 @@
 /* global Chart */
 
 import { h, fmtNum, fmtPct } from './dom.js';
+import { stopAnimations, countUp, ringGauge } from './viz.js';
 
 let uid = 0;
 
@@ -52,6 +53,7 @@ const live = new Set();
 export function destroyCharts() {
   for (const c of live) c.destroy();
   live.clear();
+  stopAnimations();
 }
 
 // ホバー位置の縦ガイド線
@@ -285,16 +287,24 @@ export function sparkline(values, slot, { width = 220, height = 44, area = true 
     svg.append(defs, el('polygon', { points: `0,${height} ${pts.join(' ')} ${width},${height}`, fill: `url(#${id})` }));
   }
   svg.append(el('polyline', {
-    points: pts.join(' '), fill: 'none', stroke: color, 'stroke-width': '2', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke'
+    points: pts.join(' '), fill: 'none', stroke: color, 'stroke-width': '2', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke',
+    class: 'spark-line', style: `--c:${color}`
   }));
   return svg;
 }
 
-/** KPI タイル。spark (数値の配列) を渡すと、期間内の推移を下端に敷く。 */
-export function kpiTile({ label, value, hint, delta, spark, slot = 1 }) {
-  return h('div', { class: 'kpi' },
+/**
+ * KPI タイル。spark (数値の配列) を渡すと、期間内の推移を下端に敷く。
+ * num + format を渡すと、表示時に 0 から数え上げる (value は無視)。ring (0〜100) を渡すと円形メーターを添える。
+ */
+export function kpiTile({ label, value, num, format, hint, delta, spark, slot = 1, ring }) {
+  const valueEl = h('div', { class: 'kpi-value' }, value);
+  if (Number.isFinite(num)) countUp(valueEl, num, format || fmtNum, { key: `${label}|${num}` });
+  return h('div', { class: `kpi${ring !== undefined ? ' kpi-ring' : ''}` },
     h('div', { class: 'kpi-label' }, label),
-    h('div', { class: 'kpi-value' }, value),
+    ring !== undefined
+      ? h('div', { class: 'kpi-ring-row' }, valueEl, ringGauge(ring, { size: 54, stroke: 6, label: `${label} ${fmtPct(ring)}` }))
+      : valueEl,
     h('div', { class: 'kpi-foot' }, delta || null, hint ? h('span', { class: 'kpi-hint' }, hint) : null),
     spark && spark.length > 1 ? h('div', { class: 'kpi-spark' }, sparkline(spark, slot, { height: 38 })) : null
   );
